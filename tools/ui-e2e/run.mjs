@@ -14,7 +14,7 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 import { Report } from './report.mjs';
 import { candidateIdentity, DesktopSession, lockSession } from './session.mjs';
-import { requireQuiescent } from './processes.mjs';
+import { requireQuiescent, waitForMediaQuiescence } from './processes.mjs';
 import { smoke } from './smoke.mjs';
 import { story, storySteps, workflowSteps } from './story.mjs';
 import { seedProfile } from './seed.mjs';
@@ -66,7 +66,7 @@ const admitDownload = async () => {
   const finish = await acquireDownloadAdmission();
   downloadLeases.add(finish);
   return async () => {
-    await requireQuiescent();
+    await waitForMediaQuiescence(Math.min(90000, remaining()));
     const result = await finish();
     downloadLeases.delete(finish);
     return result;
