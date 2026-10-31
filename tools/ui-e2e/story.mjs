@@ -4,6 +4,7 @@ import { playback } from './media.mjs';
 import { requireQuiescent } from './processes.mjs';
 import { download } from './download.mjs';
 import { clickOnce, jobState, readyOrError, observeUntil } from './observe.mjs';
+import { uiFailure } from './failures.mjs';
 import { setupTranslation } from './translation.mjs';
 import { exportVideo } from './video.mjs';
 import { openSubtitleTool } from './navigation.mjs';
@@ -210,11 +211,37 @@ export async function story(
             .getByRole('button', { name: 'Использовать одобренный перевод', exact: true })
             .click();
         }
+        const saved = panel.getByLabel('Сохранённые запуски', { exact: true });
+        const oldRunIds = (await saved.count())
+          ? await saved.locator('option').evaluateAll((options) =>
+              options.map((option) => option.value).filter(Boolean),
+            )
+          : [];
         await panel.getByRole('button', { name: 'Подготовить озвучку', exact: true }).click();
-        await panel.getByRole('button', { name: 'Озвучить', exact: true }).waitFor();
-        const runId = await panel.getByLabel('Сохранённые запуски', { exact: true }).inputValue();
-        assert.ok(runId, 'Prepared speech has no selected saved run');
-        return { ...selection, run_id: runId };
+        let reselected = false;
+        const runId = await observeUntil(async () => {
+          const error = panel.getByRole('alert').first();
+          if (await error.isVisible())
+            throw uiFailure(await error.innerText(), 'Speech preparation');
+          if (!(await saved.count())) return null;
+          const newRunIds = await saved.locator('option').evaluateAll(
+            (options, previous) =>
+              options
+                .map((option) => option.value)
+                .filter((value) => value && !previous.includes(value)),
+            oldRunIds,
+          );
+          if (newRunIds.length !== 1) return null;
+          const id = newRunIds[0];
+          if ((await saved.inputValue()) !== id) {
+            await saved.selectOption(id);
+            reselected = true;
+          }
+          return (await panel.getByRole('button', { name: 'Озвучить', exact: true }).isVisible())
+            ? id
+            : null;
+        }, Math.min(30000, remaining()));
+        return { ...selection, run_id: runId, reselected };
       }))
     )
       return false;
