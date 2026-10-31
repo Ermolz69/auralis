@@ -25,7 +25,19 @@ export async function download(page, report, spec, remaining, admit = acquireDow
             }, timeout),
           );
           await openMaterial(page, 'video');
-          await page.getByRole('region', { name: 'Connected video source', exact: true }).waitFor();
+          const source = page.getByRole('region', {
+            name: 'Connected video source',
+            exact: true,
+          });
+          await observeUntil(
+            async () => {
+              const failure = page.getByText('Invalid input source', { exact: true }).first();
+              if (await failure.isVisible())
+                throw uiFailure(await failure.innerText(), 'Video source verification');
+              return (await source.isVisible()) ? true : null;
+            },
+            Math.min(30000, remaining()),
+          );
         },
         page,
       ))
