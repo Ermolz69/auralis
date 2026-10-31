@@ -115,7 +115,7 @@ tasks:
   check:runner:
     cmds:
       - node tools/ui-e2e/syntax.mjs
-      - node --test tools/ui-e2e/core.test.mjs tools/ui-e2e/integrity.test.mjs tools/ui-e2e/seed.test.mjs tools/ui-e2e/speech-evidence.test.mjs tools/ui-e2e/observe.test.mjs tools/ui-e2e/cues.test.mjs tools/ui-e2e/chunks.test.mjs tools/ui-e2e/lineage.test.mjs tools/ui-e2e/resources.test.mjs tools/ui-e2e/selections.test.mjs tools/ui-e2e/build-identity.test.mjs tools/ui-e2e/layout.test.mjs tools/ui-e2e/installer.test.mjs tools/ui-e2e/failures.test.mjs tools/ui-e2e/lineage-translation.test.mjs tools/ui-e2e/pcm.test.mjs
+      - node --test tools/ui-e2e/core.test.mjs tools/ui-e2e/integrity.test.mjs tools/ui-e2e/seed.test.mjs tools/ui-e2e/speech-evidence.test.mjs tools/ui-e2e/observe.test.mjs tools/ui-e2e/cues.test.mjs tools/ui-e2e/chunks.test.mjs tools/ui-e2e/lineage.test.mjs tools/ui-e2e/resources.test.mjs tools/ui-e2e/selections.test.mjs tools/ui-e2e/build-identity.test.mjs tools/ui-e2e/layout.test.mjs tools/ui-e2e/installer.test.mjs tools/ui-e2e/failures.test.mjs tools/ui-e2e/lineage-translation.test.mjs tools/ui-e2e/pcm.test.mjs tools/ui-e2e/chinese-preflight.test.mjs
   fmt:runner:
     cmds:
       - pnpm prettier --write "tools/ui-e2e/*.mjs" "apps/desktop/scripts/ui-*.mjs" taskfiles/ui.yml docs/integration/ui-automation.md
@@ -170,6 +170,21 @@ tasks:
       vars: [SPEC]
     cmds:
       - node tools/ui-e2e/run.mjs real "{{.SPEC}}"
+  chinese:preflight:
+    desc: List frozen Chinese full-source inputs and admission blockers without consuming a case or loading models
+    requires:
+      vars: [SPEC]
+    cmds:
+      - node tools/ui-e2e/chinese-preflight.mjs "{{.SPEC}}"
+  chinese:run:
+    desc: Check the frozen 4004-cue Chinese case, then run the ordinary UI once with sequential engine ownership
+    requires:
+      vars: [SPEC]
+    cmds:
+      - task: chinese:preflight
+        vars: { SPEC: '{{.SPEC}}' }
+      - task: real
+        vars: { SPEC: '{{.SPEC}}' }
   freeze:
     desc: Freeze a new candidate-pinned readiness case without authorizing inference
     requires:

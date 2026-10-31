@@ -11,6 +11,37 @@ const config = await json(path.join(sourceRoot, 'tts-runtime.json'));
 const inventory = await json(path.join(config.package_root, 'integrity.json'));
 if ((await hash(path.join(config.package_root, 'integrity.json'))) !== config.integrity_sha256)
   throw new Error('Installed component inventory differs');
+const releaseManifest = await json(
+  path.join(
+    root,
+    'modules/auralis-translate/models/releases/hy_mt2_1_8b_q4_k_m.windows_x64_cpu.experimental.json',
+  ),
+);
+const downloadRoot = path.resolve(
+  process.env.AURALIS_TRANSLATION_DOWNLOAD_ROOT ??
+    path.join(path.dirname(root), 'auralis-translate/.cache/install-sources'),
+);
+const downloads = [
+  releaseManifest.model.file,
+  releaseManifest.model.license.notice,
+  releaseManifest.runtime.license.notice,
+  releaseManifest.runtime.variants[0].archive,
+];
+for (const asset of downloads) {
+  const file = path.join(downloadRoot, asset.filename);
+  const stat = await fsp.lstat(file).catch((error) => {
+    if (error.code === 'ENOENT')
+      throw new Error(`Translation acquisition input is missing: ${file}`);
+    throw error;
+  });
+  if (
+    !stat.isFile() ||
+    stat.isSymbolicLink() ||
+    stat.size !== asset.bytes ||
+    (await hash(file)) !== asset.sha256
+  )
+    throw new Error(`Translation acquisition input differs: ${file}`);
+}
 let total = 0;
 let count = 0;
 const deadline = Date.now() + 1800000;
@@ -89,19 +120,7 @@ async function tree(source, relative) {
     integrity_sha256: await hash(inventoryFile),
   };
   await fsp.writeFile(path.join(destination, 'tts-runtime.json'), JSON.stringify(seeded, null, 2));
-  const releaseManifest = await json(
-    path.join(
-      root,
-      'modules/auralis-translate/models/releases/hy_mt2_1_8b_q4_k_m.windows_x64_cpu.experimental.json',
-    ),
-  );
-  const downloadRoot = path.join(path.dirname(root), 'auralis-translate/.cache/install-sources');
-  for (const asset of [
-    releaseManifest.model.file,
-    releaseManifest.model.license.notice,
-    releaseManifest.runtime.license.notice,
-    releaseManifest.runtime.variants[0].archive,
-  ])
+  for (const asset of downloads)
     await copy(
       path.join(downloadRoot, asset.filename),
       path.join('cache/translation-downloads', asset.filename),

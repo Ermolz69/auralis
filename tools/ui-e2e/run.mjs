@@ -97,14 +97,6 @@ try {
         deadline = Date.now() + spec.max_wall_seconds * 1000;
         if (typeof spec.edit_text !== 'string' || !spec.edit_text.trim())
           throw new Error('Pin the edit text');
-        const used = path.join(storage, 'cases');
-        await fsp.mkdir(used, { recursive: true });
-        await fsp.writeFile(
-          path.join(used, `${spec.case_id}.json`),
-          JSON.stringify({ run_id: run.id, spec_sha256: await hash(process.argv[3]) }),
-          { flag: 'wx' },
-        );
-        await fsp.copyFile(process.argv[3], path.join(run.directory, 'spec.json'));
       }
       if (mode === 'smoke' && process.argv[3]) {
         spec = await json(process.argv[3], 32 * 1024 * 1024);
@@ -120,14 +112,6 @@ try {
         )
           throw new Error('Expected a frozen model-free component smoke case');
         deadline = Date.now() + spec.max_wall_seconds * 1000;
-        const used = path.join(storage, 'cases');
-        await fsp.mkdir(used, { recursive: true });
-        await fsp.writeFile(
-          path.join(used, `${spec.case_id}.json`),
-          JSON.stringify({ run_id: run.id, spec_sha256: await hash(process.argv[3]) }),
-          { flag: 'wx' },
-        );
-        await fsp.copyFile(process.argv[3], path.join(run.directory, 'spec.json'));
         report.data.steps.splice(
           report.data.steps.findIndex((step) => step.id === 'javascript-errors'),
           0,
@@ -155,6 +139,16 @@ try {
         throw new Error('The frozen case belongs to another candidate');
       report.data.versions = candidate.receipt;
       const idle = await requireQuiescent();
+      if (spec) {
+        const used = path.join(storage, 'cases');
+        await fsp.mkdir(used, { recursive: true });
+        await fsp.copyFile(process.argv[3], path.join(run.directory, 'spec.json'));
+        await fsp.writeFile(
+          path.join(used, `${spec.case_id}.json`),
+          JSON.stringify({ run_id: run.id, spec_sha256: await hash(process.argv[3]) }),
+          { flag: 'wx' },
+        );
+      }
       if (spec?.allow_inference) {
         observer = new ResourceObserver(
           run,
