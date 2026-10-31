@@ -5,7 +5,6 @@ import hashlib
 import importlib.util
 import io
 import json
-import math
 from pathlib import Path
 import sys
 import time
@@ -43,22 +42,30 @@ def verify(data: dict) -> dict:
     if policy.AUDIO_ASSEMBLY_POLICY != data["policy"] or data["policy"] != "pcm16_stream_fade10ms_peak089125_kaiser5_v1":
         raise ValueError("Unsupported deterministic PCM conversion policy")
 
+    def decoded_chunk(source: dict):
+        check()
+        with sf.SoundFile(source["path"]) as stream:
+            if stream.subtype != "PCM_16" or stream.channels != data["channels"]:
+                raise ValueError("Unsupported technical chunk format")
+            frames = (stream.frames * 48000 + stream.samplerate - 1) // stream.samplerate
+            audio = stream.read(dtype="float32", always_2d=True)
+            if stream.samplerate != 48000:
+                audio = policy.resample_to_rate(audio, stream.samplerate, 48000)
+        if len(audio) != frames or not np.isfinite(audio).all():
+            raise ValueError("Technical chunk frame count or PCM differs")
+        check()
+        return policy.apply_edge_fade(audio, 48000), frames
+
     sources = data["chunks"]
     peak, total = 0.0, 0
     for source in sources:
         check()
         if digest(Path(source["path"])) != source["sha256"]:
             raise ValueError("Published technical chunk changed")
-        with sf.SoundFile(source["path"]) as stream:
-            if stream.subtype != "PCM_16" or stream.channels != data["channels"]:
-                raise ValueError("Unsupported technical chunk format")
-            frames = math.ceil(stream.frames * 48000 / stream.samplerate)
-            total += frames
-            for start, audio in policy._decoded_blocks(stream, 48000, check):
-                if not np.isfinite(audio).all():
-                    raise ValueError("Non-finite technical chunk PCM")
-                policy._fade_block(audio, start, frames, 48000)
-                peak = max(peak, float(np.max(np.abs(audio))))
+        audio, frames = decoded_chunk(source)
+        total += frames
+        if audio.size:
+            peak = max(peak, float(np.max(np.abs(audio))))
 
     expected_digest = hashlib.sha256()
     actual_digest = hashlib.sha256()
@@ -82,23 +89,20 @@ def verify(data: dict) -> dict:
         gain = 0.89125 / peak if peak > 0.0 else None
         frame = 0
         for source in sources:
-            with sf.SoundFile(source["path"]) as stream:
-                frames = math.ceil(stream.frames * 48000 / stream.samplerate)
-                for start, audio in policy._decoded_blocks(stream, 48000, check):
-                    policy._fade_block(audio, start, frames, 48000)
-                    if gain is not None:
-                        audio = np.clip(audio * gain, -1.0, 1.0)
-                    # Encode only into memory. No replacement WAV or publication.
-                    memory = io.BytesIO()
-                    with sf.SoundFile(memory, mode="w", samplerate=48000, channels=data["channels"], format="RAW", subtype="PCM_16", endian="LITTLE") as output:
-                        output.write(audio)
-                    expected = memory.getvalue()
-                    actual = aggregate.readframes(len(audio))
-                    if expected != actual:
-                        raise ValueError(f"Aggregate PCM differs from verified chunks at frame {frame}")
-                    expected_digest.update(expected)
-                    actual_digest.update(actual)
-                    frame += len(audio)
+            audio, _ = decoded_chunk(source)
+            if gain is not None:
+                audio = np.clip(audio * gain, -1.0, 1.0)
+            # Encode only into memory. No replacement WAV or publication.
+            memory = io.BytesIO()
+            with sf.SoundFile(memory, mode="w", samplerate=48000, channels=data["channels"], format="RAW", subtype="PCM_16", endian="LITTLE") as output:
+                output.write(audio)
+            expected = memory.getvalue()
+            actual = aggregate.readframes(len(audio))
+            if expected != actual:
+                raise ValueError(f"Aggregate PCM differs from verified chunks at frame {frame}")
+            expected_digest.update(expected)
+            actual_digest.update(actual)
+            frame += len(audio)
         if aggregate.readframes(1) or frame != total:
             raise ValueError("Aggregate has extra or missing PCM")
     forbidden = [name for name in sys.modules if name.split(".")[0] in {"torch", "transformers", "voxcpm", "espeech", "f5_tts", "tts"}]

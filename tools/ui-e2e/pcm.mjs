@@ -90,6 +90,7 @@ export async function verifyPcmReadOnly(
       remaining,
       signal,
       onOwned,
+      'Read-only PCM verification',
     );
     const facts = await json(result);
     assert.equal(facts.models_loaded, false);

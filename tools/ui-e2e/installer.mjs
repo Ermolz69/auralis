@@ -12,7 +12,7 @@ export function installerBudget(remaining, signal) {
   return timeout;
 }
 
-export async function runInstaller(command, args, options, remaining, signal, onOwned) {
+export async function runInstaller(command, args, options, remaining, signal, onOwned, operation = 'Offline component installation') {
   installerBudget(remaining, signal);
   const baseline = await inventory();
   // Budget and abort are rechecked after the inventory and before creating a child.
@@ -37,14 +37,14 @@ export async function runInstaller(command, args, options, remaining, signal, on
   const completion = new Promise((resolve, reject) => {
     timer = setTimeout(() => {
       child.kill();
-      reject(new Error('Offline component installer deadline exhausted'));
+      reject(new Error(`${operation} deadline exhausted`));
     }, timeout);
     child.once('error', reject);
     child.once('exit', (code) => {
       if (signal?.aborted) reject(signal.reason);
       else if (code === 0) resolve();
       else
-        reject(new Error('Offline component installation failed; inspect component-install.log'));
+        reject(new Error(`${operation} failed`));
     });
   });
   // Register rejection handling while the first process inventory is pending.
