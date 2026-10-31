@@ -63,8 +63,8 @@ export function validateSpec(spec) {
       throw new Error(`Invalid ${flag} policy`);
   if (
     spec.max_attempts !== undefined &&
-    (spec.max_attempts !== 1 &&
-      !(spec.max_attempts === 2 && spec.case_scope === 'full-source' && spec.allow_inference))
+    spec.max_attempts !== 1 &&
+    !(spec.max_attempts === 2 && spec.case_scope === 'full-source' && spec.allow_inference)
   )
     throw new Error('Only a full-source inference case permits one bounded continuation');
   if (spec.max_source_media_bytes !== undefined && spec.max_source_media_bytes !== 1073741824)
