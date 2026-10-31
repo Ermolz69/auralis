@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 
 const identity = (p) => `${p.pid}:${p.created}`;
+const sensitiveProcess =
+  /^(python(?:w|3(?:\.\d+)?)?|llama[^.]*|ollama|vllm|tts|text-marker|ffmpeg[^.]*|ffprobe[^.]*|yt-dlp[^.]*|whisper[^.]*)\.exe$/i;
 export class OwnedTree {
   constructor(pid, baseline = []) {
     assert.ok(Number.isSafeInteger(pid) && pid > 0);
@@ -59,8 +61,13 @@ export class OwnedTree {
     }
     for (const p of processes) {
       if (this.seen.has(identity(p)) || this.external.has(identity(p))) continue;
-      // Conservatively retain all new orphan/opaque chains; never terminate them.
-      this.ambiguous.set(identity(p), p);
+      // Background applications can appear during a long copy. Retain only a possible
+      // child of an owned process or an unclaimed model/media process as ambiguous.
+      if (
+        [...this.seen.values()].some((owner) => owner.pid === p.parent) ||
+        sensitiveProcess.test(p.name)
+      )
+        this.ambiguous.set(identity(p), p);
     }
     const active = processes.filter((p) => this.seen.has(identity(p)));
     for (const p of active) this.seen.set(identity(p), { ...p, last_seen: now });

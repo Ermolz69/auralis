@@ -21,7 +21,7 @@ test('missing process identity fails closed instead of claiming cleanup', () => 
   assert.throws(() => new OwnedTree(10).observe([]), /not observed/);
 });
 
-test('a late child or opaque orphan across a sampling gap prevents confirmed cleanup', () => {
+test('a late owned child or unclaimed model across a sampling gap prevents confirmed cleanup', () => {
   const root = process(10, 1, 'auralis.exe'),
     worker = process(20, 10, 'worker.exe', 1);
   const tree = new OwnedTree(10);
@@ -31,6 +31,10 @@ test('a late child or opaque orphan across a sampling gap prevents confirmed cle
   assert.throws(() => tree.assertKnown(), /observation gap/);
   const orphanTree = new OwnedTree(10);
   orphanTree.observe([root]);
-  orphanTree.observe([root, process(40, 999, 'orphan.exe', 2)]);
+  orphanTree.observe([root, process(40, 999, 'python.exe', 2)]);
   assert.throws(() => orphanTree.assertKnown(), /observation gap/);
+  const backgroundTree = new OwnedTree(10);
+  backgroundTree.observe([root]);
+  backgroundTree.observe([root, process(50, 999, 'unrelated.exe', 2)]);
+  assert.doesNotThrow(() => backgroundTree.assertKnown());
 });
