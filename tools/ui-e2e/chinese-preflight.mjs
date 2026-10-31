@@ -1,5 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { root, storage, json, hash, owned, validateSpec, idPattern } from './core.mjs';
 import { candidateIdentity } from './session.mjs';
@@ -9,6 +11,7 @@ import { portableRuntimeRoot } from './relocate.mjs';
 
 const sourceUrl = 'https://www.youtube.com/watch?v=HRaa8kb1EhE';
 const subtitleHash = '868dc24073183cfd9e5f41ded3eb0cca34b6faad53e008a8b50ddb6f79c49735';
+const execute = promisify(execFile);
 
 async function exists(file) {
   return fsp.lstat(file).then(
@@ -24,6 +27,8 @@ export async function inspectChineseCase(spec, options = {}) {
   const base = options.root ?? root;
   const cache = options.storage ?? storage;
   const checks = [];
+  let seedPython;
+  let contractWheel;
   const add = (id, status, detail) => checks.push({ id, status, detail });
   try {
     validateSpec(spec);
@@ -154,6 +159,7 @@ export async function inspectChineseCase(spec, options = {}) {
     if (!seen.has('tts-runtime.json')) throw new Error('Runtime seed lacks tts-runtime.json');
     const config = await json(path.join(directory, 'tts-runtime.json'));
     const python = owned(directory, config.python_executable);
+    seedPython = python;
     const runtime = portableRuntimeRoot(python);
     if (
       path.basename(path.dirname(python)).toLowerCase() !== 'scripts' ||
@@ -214,6 +220,8 @@ export async function inspectChineseCase(spec, options = {}) {
         (await hash(file)) !== item.sha256
       )
         throw new Error(`Component wheel differs: ${item.path}`);
+      if (path.basename(file) === 'voxscript_contract-0.2.0-py3-none-any.whl')
+        contractWheel = file;
     }
     add(
       'component-wheels',
@@ -222,6 +230,29 @@ export async function inspectChineseCase(spec, options = {}) {
     );
   } catch (error) {
     add('component-wheels', 'blocked', error.message);
+  }
+
+  try {
+    if (spec.allow_unverified_neutral !== true) {
+      add('technical-voice-schema', 'informational', 'Technical neutral permission is not requested');
+    } else {
+      if (!seedPython || !contractWheel)
+        throw new Error('Pinned Python and CONTRACT wheel are required for schema inspection');
+      const code = `import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as wheel:
+    schema = json.loads(wheel.read('voxscript_contract/schemas/speech-plan-v1.schema.json'))
+field = schema['properties']['review']['properties'].get('technical_reference_permission')
+if field != {'$ref': '#/$defs/id'}:
+    raise SystemExit('CONTRACT wheel does not accept technical neutral permission')`;
+      await execute(seedPython, ['-I', '-B', '-c', code, contractWheel], {
+        windowsHide: true,
+        timeout: 15000,
+        maxBuffer: 8192,
+      });
+      add('technical-voice-schema', 'passed', 'Pinned CONTRACT wheel accepts technical neutral permission');
+    }
+  } catch (error) {
+    add('technical-voice-schema', 'blocked', error.stderr?.trim() || error.message);
   }
 
   try {
