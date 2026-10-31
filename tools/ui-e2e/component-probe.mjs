@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { root, storage, owned, json, hash, idPattern, UnconfirmedCleanup } from './core.mjs';
 import { installComponents } from './components.mjs';
+import { runInstaller } from './installer.mjs';
 import { lockSession } from './session.mjs';
 
 const [id, seedId, componentId, selectionsFile = ''] = process.argv.slice(2);
