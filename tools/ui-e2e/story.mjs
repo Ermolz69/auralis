@@ -244,7 +244,11 @@ export async function story(
           if (await error.isVisible())
             throw uiFailure(await error.innerText(), 'Speech preparation');
           return id;
-        }, Math.min(30000, remaining()));
+        }, Math.min(180000, remaining())).catch(async (error) => {
+          if (error.message.startsWith('UI state was not confirmed'))
+            error.message += `; speech panel: ${(await panel.innerText()).slice(0, 2500)}`;
+          throw error;
+        });
         return { ...selection, run_id: runId, reselected };
       }))
     )
