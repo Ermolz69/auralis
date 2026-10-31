@@ -42,7 +42,8 @@ for selection in selections:
         "version": 1, "plan_id": "component-probe", "project_id": "component-probe",
         "mode": "continuous", "source": {"source_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "text_revision": "probe-1", "reviewed_text": text},
-        "review": {"decision_id": "probe-review", "status": "approved"},
+        "review": {"decision_id": "probe-review", "status": "approved",
+                   "technical_reference_permission": "probe-permission"},
         "profile": {"profile_id": profile_id, "profile_sha256": digest(profile),
             "engine_id": engine, "model_revision": profile_data["model_revision"]},
         "cast": [{"role_id": "narrator", "voice_id": voice_id, "manifest_sha256": digest(file)}],
@@ -55,7 +56,8 @@ for selection in selections:
     assert len(validated.utterances) == 1
     assert file.read_bytes() == original
     results.append({"voice_id": voice_id, "engine_id": engine, "reference_id": reference.reference_id,
-                    "qualification": reference.qualification.status, "plan_digest": validated.plan_digest})
+                    "qualification": reference.qualification.status, "plan_digest": validated.plan_digest,
+                    "technical_permission_schema": True})
 
 result = {"contract_version": importlib.metadata.version("voxscript-contract"),
           "tts_version": importlib.metadata.version("puza-tts"), "checks": results,
