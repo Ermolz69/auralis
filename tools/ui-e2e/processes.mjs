@@ -21,7 +21,6 @@ export async function inventory(timeout = 15000) {
   return data ? [].concat(JSON.parse(data)) : [];
 }
 const model = /^(pythonw?|llama[^.]*|ffmpeg[^.]*|ffprobe[^.]*|yt-dlp[^.]*|whisper[^.]*)\.exe$/i;
-const media = /^(ffmpeg[^.]*|ffprobe[^.]*|yt-dlp[^.]*)\.exe$/i;
 const competing = (active) =>
   `Competing component processes: ${active.map((p) => `${p.name}:${p.pid}`).join(', ')}`;
 export async function requireQuiescent() {
@@ -29,15 +28,14 @@ export async function requireQuiescent() {
   if (active.length) throw new Blocked(competing(active));
   return { competing_processes: 0, observed_at: new Date().toISOString() };
 }
-export async function waitForMediaQuiescence(timeoutMs = 90000, read = inventory, pause = delay) {
+export async function waitForComponentQuiescence(timeoutMs = 90000, read = inventory, pause = delay) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const active = (await read()).filter((p) => model.test(p.name));
     if (active.length === 0)
       return { competing_processes: 0, observed_at: new Date().toISOString() };
-    if (active.some((p) => !media.test(p.name))) throw new Blocked(competing(active));
     if (Date.now() >= deadline)
-      throw new Blocked(`Media process did not exit before download release: ${competing(active)}`);
+      throw new Blocked(`Component process did not exit before download release: ${competing(active)}`);
     await pause(Math.min(500, deadline - Date.now()));
   }
 }

@@ -1,26 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { waitForMediaQuiescence } from './processes.mjs';
+import { waitForComponentQuiescence } from './processes.mjs';
 
-test('download release waits for a departing media helper', async () => {
-  const snapshots = [[{ name: 'ffmpeg-x86_64-pc-windows-msvc.exe', pid: 42 }], []];
+test('download release waits for all departing component processes', async () => {
+  const snapshots = [
+    [{ name: 'ffmpeg-x86_64-pc-windows-msvc.exe', pid: 42 }],
+    [{ name: 'python.exe', pid: 43 }],
+    [],
+  ];
   let waits = 0;
-  const result = await waitForMediaQuiescence(
+  const result = await waitForComponentQuiescence(
     1000,
     async () => snapshots.shift(),
     async () => { waits += 1; },
   );
-  assert.equal(waits, 1);
+  assert.equal(waits, 2);
   assert.equal(result.competing_processes, 0);
 });
 
-test('download release rejects a model process and a media timeout', async () => {
+test('download release times out while any model or media process persists', async () => {
   await assert.rejects(
-    waitForMediaQuiescence(1000, async () => [{ name: 'llama-server.exe', pid: 99 }]),
-    /Competing component processes: llama-server.exe:99/,
+    waitForComponentQuiescence(0, async () => [{ name: 'llama-server.exe', pid: 99 }]),
+    /Component process did not exit.*llama-server.exe:99/,
   );
   await assert.rejects(
-    waitForMediaQuiescence(0, async () => [{ name: 'ffmpeg.exe', pid: 42 }]),
-    /Media process did not exit/,
+    waitForComponentQuiescence(0, async () => [{ name: 'ffmpeg.exe', pid: 42 }]),
+    /Component process did not exit.*ffmpeg.exe:42/,
   );
 });
