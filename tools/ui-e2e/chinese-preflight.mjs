@@ -168,6 +168,24 @@ export async function inspectChineseCase(spec, options = {}) {
       const relative = path.relative(directory, owned(directory, file)).replaceAll('\\', '/');
       if (!seen.has(relative)) throw new Error(`Runtime seed lacks ${relative}`);
     }
+    if (!seen.has('project-runtime.json'))
+      throw new Error('Runtime seed lacks the media CONTRACT configuration');
+    const media = await json(path.join(directory, 'project-runtime.json'));
+    if (
+      media.version !== 1 ||
+      media.package_version !== '0.3.0' ||
+      media.python_executable !== config.python_executable ||
+      !Array.isArray(media.files) ||
+      !media.files.length
+    )
+      throw new Error('Media CONTRACT configuration differs from the portable runtime');
+    const mediaRoot = owned(directory, media.package_root);
+    for (const file of media.files) {
+      const relative = path
+        .relative(directory, owned(mediaRoot, path.join(mediaRoot, file.path)))
+        .replaceAll('\\', '/');
+      if (!seen.has(relative)) throw new Error(`Runtime seed lacks ${relative}`);
+    }
     add('runtime-seed', 'passed', {
       files: seed.files.length,
       bytes,

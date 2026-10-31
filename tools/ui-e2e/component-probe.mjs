@@ -45,9 +45,11 @@ await fsp.writeFile(frozenSelections, JSON.stringify(selections, null, 2), { fla
 const seed = await json(path.join(storage, 'seeds', `${seedId}.json`), 32 * 1024 * 1024);
 const source = owned(path.join(storage, 'seeds'), path.resolve(root, seed.directory));
 const configFile = path.join(source, 'tts-runtime.json');
+const projectFile = path.join(source, 'project-runtime.json');
 const config = await json(configFile);
 for (const file of [
   configFile,
+  projectFile,
   config.python_executable,
   path.join(config.package_root, 'integrity.json'),
 ]) {
@@ -112,6 +114,24 @@ try {
     await log.close();
   }
   report.validation = await json(path.join(directory, 'validation.json'));
+  const mediaLog = await fsp.open(path.join(directory, 'media-contract.log'), 'wx');
+  try {
+    await runInstaller(
+      configured.python_executable,
+      [
+        '-I',
+        '-B',
+        path.join(root, 'tools/ui-e2e/media-contract-probe.py'),
+        projectFile,
+        path.join(directory, 'media-contract.json'),
+      ],
+      { windowsHide: true, stdio: ['ignore', mediaLog.fd, mediaLog.fd] },
+      () => 120000,
+    );
+  } finally {
+    await mediaLog.close();
+  }
+  report.media_contract = await json(path.join(directory, 'media-contract.json'));
   report.status = 'passed';
 } catch (error) {
   confirmed = !(error instanceof UnconfirmedCleanup);

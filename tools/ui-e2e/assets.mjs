@@ -9,9 +9,21 @@ if (!idPattern.test(id ?? '')) throw new Error('Supply a new component seed iden
 const destination = owned(path.join(storage, 'seeds'), path.join(storage, 'seeds', id));
 const sourceRoot = path.join(process.env.APPDATA, 'com.auralis.desktop');
 const config = await json(path.join(sourceRoot, 'tts-runtime.json'));
+const project = await json(path.join(sourceRoot, 'project-runtime.json'));
 const inventory = await json(path.join(config.package_root, 'integrity.json'));
 if ((await hash(path.join(config.package_root, 'integrity.json'))) !== config.integrity_sha256)
   throw new Error('Installed component inventory differs');
+if (
+  project.version !== 1 ||
+  project.package_version !== '0.3.0' ||
+  typeof project.python_executable !== 'string' ||
+  project.python_executable.toLowerCase() !== config.python_executable.toLowerCase() ||
+  typeof project.package_root !== 'string' ||
+  !Array.isArray(project.files) ||
+  !project.files.length
+)
+  throw new Error('Installed media CONTRACT is unavailable or differs from the TTS runtime');
+const projectPackage = owned(sourceRoot, project.package_root);
 const releaseManifest = await json(
   path.join(
     root,
@@ -114,6 +126,10 @@ async function tree(source, relative) {
       throw new Error('Completed seeds cannot be resumed');
   } else await fsp.mkdir(destination, { recursive: false });
   const packageRelative = path.join('tts/packages', path.basename(config.package_root));
+  const projectRelative = path.join(
+    'project-contract/packages',
+    path.basename(project.package_root),
+  );
   const voiceRelative = path.join('tts/voice-stores', path.basename(config.voice_store));
   if (baseSource) {
     await tree(baseSource, path.join(runtimeRelative, 'base'));
@@ -121,7 +137,18 @@ async function tree(source, relative) {
   } else await tree(installedRuntime, runtimeRelative);
   await configurePortableVenv(path.join(destination, runtimeRelative));
   await tree(config.package_root, packageRelative);
+  await tree(projectPackage, projectRelative);
   await tree(config.voice_store, voiceRelative);
+  for (const file of project.files) {
+    if (
+      typeof file.path !== 'string' ||
+      file.path.split('/').some((part) => !part || part === '.' || part === '..') ||
+      file.path.includes('\\') ||
+      file.path.includes(':') ||
+      (await hash(path.join(destination, projectRelative, file.path))) !== file.sha256
+    )
+      throw new Error(`Installed media CONTRACT pin differs: ${file.path}`);
+  }
   for (const item of inventory.model_files)
     await copy(
       path.join(config.model_cache, item.path),
@@ -149,6 +176,18 @@ async function tree(source, relative) {
     integrity_sha256: await hash(inventoryFile),
   };
   await fsp.writeFile(path.join(destination, 'tts-runtime.json'), JSON.stringify(seeded, null, 2));
+  await fsp.writeFile(
+    path.join(destination, 'project-runtime.json'),
+    JSON.stringify(
+      {
+        ...project,
+        python_executable: seeded.python_executable,
+        package_root: path.join(destination, projectRelative),
+      },
+      null,
+      2,
+    ),
+  );
   for (const asset of downloads)
     await copy(
       path.join(downloadRoot, asset.filename),
