@@ -4,6 +4,10 @@ function Test-OfficialSnippingTool($process) {
     return $process -and $process.Name -eq 'SnippingTool.exe' -and
         $process.ExecutablePath -like (Join-Path $env:ProgramFiles 'WindowsApps\Microsoft.ScreenSketch_*__8wekyb3d8bbwe\SnippingTool\SnippingTool.exe')
 }
+function Test-LocalBetweenTwoWorlds($process) {
+    return $process -and $process.Name -eq 'BetweenTwoWorlds.exe' -and
+        $process.ExecutablePath -eq 'T:\UnrealProjects\BetweenTwoWorlds\Binaries\Win64\BetweenTwoWorlds.exe'
+}
 $modelMutex = [Threading.Mutex]::new($false, 'Global\PUZA_TTS_NATIVE_RENDER')
 $modelLocked = $false
 $modelAdmitted = $false
@@ -43,7 +47,8 @@ try {
             )
             $modelEditor = $ModelFree -and $modelGpuProcess -and $modelGpuProcess.Name -in @('UnrealEditor.exe','LiveCodingConsole.exe') -and $modelGpuProcess.ExecutablePath -eq (Join-Path $env:ProgramFiles ('Epic Games\UE_5.3\Engine\Binaries\Win64\' + $modelGpuProcess.Name))
             $modelSnippingTool = Test-OfficialSnippingTool $modelGpuProcess
-            if (-not $modelGpuProcess -or ($modelGpuProcess.Name.ToLowerInvariant() -notin $modelDesktopNames -and -not $modelSpotifyGamebar -and -not $modelComputerUse -and -not $modelEditor -and -not $modelSnippingTool)) { throw ('GPU compute owner is unknown or is a model: ' + $modelGpuPid) }
+            $modelLocalGame = Test-LocalBetweenTwoWorlds $modelGpuProcess
+            if (-not $modelGpuProcess -or ($modelGpuProcess.Name.ToLowerInvariant() -notin $modelDesktopNames -and -not $modelSpotifyGamebar -and -not $modelComputerUse -and -not $modelEditor -and -not $modelSnippingTool -and -not $modelLocalGame)) { throw ('GPU compute owner is unknown or is a model: ' + $modelGpuPid) }
         }
     }
     $modelGpuUsed = @(& nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>$null)

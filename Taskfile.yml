@@ -291,6 +291,10 @@ tasks:
     desc: Check the official Windows Snipping Tool GPU path without running admission or models
     cmds:
       - powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/tts/test_snipping_path.ps1
+  tts:test:admission:btw-path:
+    desc: Check the exact local BetweenTwoWorlds GPU path without running admission or models
+    cmds:
+      - powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/tts/test_btw_path.ps1
   desktop:e2e:native:speech:
     desc: Sequential real Windows speech and cache recovery acceptance with qualified installed voices
     env:
