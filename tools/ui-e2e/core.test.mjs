@@ -56,6 +56,8 @@ test('finite real specifications require a pinned candidate and engine order', (
     model_revision: 'f'.repeat(40),
   }));
   assert.equal(validateSpec(full), full);
+  assert.equal(validateSpec({ ...full, max_attempts: 2 }).max_attempts, 2);
+  assert.throws(() => validateSpec({ ...full, max_attempts: 3 }));
   for (const change of [
     { expected_cue_count: 4003 },
     { case_scope: 'short-full' },
@@ -66,6 +68,7 @@ test('finite real specifications require a pinned candidate and engine order', (
     assert.throws(() => validateSpec({ ...full, ...change }));
   const diagnostic = { ...full, ...inferenceDraft('diagnostic'), allow_inference: true };
   assert.equal(validateSpec(diagnostic), diagnostic);
+  assert.throws(() => validateSpec({ ...diagnostic, max_attempts: 2 }));
   assert.throws(() => validateSpec({ ...diagnostic, diagnostic_text: '' }));
 });
 test('reports retain blockers, unexecuted dependencies, escaped HTML and nonzero exit', async () => {

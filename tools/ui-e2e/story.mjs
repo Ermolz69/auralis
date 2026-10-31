@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { Blocked } from './core.mjs';
 import { playback } from './media.mjs';
-import { requireQuiescent } from './processes.mjs';
+import { requireQuiescent, waitForComponentQuiescence } from './processes.mjs';
 import { download } from './download.mjs';
 import { clickOnce, jobState, readyOrError, observeUntil } from './observe.mjs';
 import { uiFailure } from './failures.mjs';
 import { setupTranslation } from './translation.mjs';
 import { exportVideo } from './video.mjs';
 import { openSubtitleTool } from './navigation.mjs';
+import { continueTranslation } from './translation-continuation.mjs';
 
 export const storySteps = [
   'url-import',
@@ -101,20 +102,55 @@ export async function story(
               Math.min(120000, remaining()),
             ),
         );
-        return clickOnce(page.getByRole('button', { name: 'Начать перевод', exact: true }), () =>
+        const observeResult = () =>
           observeUntil(async () => {
             const status = await translation
               .getByRole('status', { name: 'Состояние перевода', exact: true })
               .innerText();
-            if (/Ошибка|На паузе/.test(status))
-              throw new Error(`Translation stopped before publication: ${status}`);
             const error = translation.getByRole('alert').first();
             if (await error.isVisible()) throw new Error(await error.innerText());
-            return (await page.getByLabel('Готовый перевод', { exact: true }).isVisible())
-              ? { status }
-              : null;
-          }, remaining()),
+            if (await page.getByLabel('Готовый перевод', { exact: true }).isVisible())
+              return { phase: 'ready', status };
+            if (/На паузе/.test(status))
+              throw new Error(`Translation paused before publication: ${status}`);
+            if (/Ошибка/.test(status)) return { phase: 'failed', status };
+            return null;
+          }, remaining());
+        const started = await clickOnce(
+          page.getByRole('button', { name: 'Начать перевод', exact: true }),
+          observeResult,
         );
+        const result = await continueTranslation(
+          started.state,
+          spec.max_attempts ?? 1,
+          async () => {
+            await waitForComponentQuiescence(Math.min(90000, remaining()));
+            await quiescent();
+          },
+          async () => {
+            const resume = translation.getByRole('button', {
+              name: 'Продолжить перевод',
+              exact: true,
+            });
+            await resume.waitFor({ state: 'visible', timeout: Math.min(30000, remaining()) });
+            return (
+              await clickOnce(resume, () =>
+                observeUntil(async () => {
+                  const status = await translation
+                    .getByRole('status', { name: 'Состояние перевода', exact: true })
+                    .innerText();
+                  const error = translation.getByRole('alert').first();
+                  if (await error.isVisible()) throw new Error(await error.innerText());
+                  if (/Подготовка модели|Переводится/.test(status)) return observeResult();
+                  if (await page.getByLabel('Готовый перевод', { exact: true }).isVisible())
+                    return { phase: 'ready', status };
+                  return null;
+                }, remaining()),
+              )
+            ).state;
+          },
+        );
+        return { click: started.click, ...result };
       }))
     )
       return false;

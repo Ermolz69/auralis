@@ -20,7 +20,7 @@ const spec = {
   case_id: caseId,
   candidate_sha256: candidate.receipt.sha256,
   candidate_receipt_sha256: candidate.receipt_sha256,
-  max_attempts: 1,
+  max_attempts: mode === 'real' && scope === 'full-source' ? 2 : 1,
   runtime_seed,
   component_wheels: components.files,
   component_commits: { contract: components.contract_commit, tts: components.tts_commit },
