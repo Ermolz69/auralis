@@ -27,6 +27,32 @@ const downloads = [
   releaseManifest.runtime.license.notice,
   releaseManifest.runtime.variants[0].archive,
 ];
+const installedRuntime = path.dirname(path.dirname(config.python_executable));
+const runtimeRelative = path.join('tts/runtime', path.basename(installedRuntime));
+const portableBase = path.join(installedRuntime, 'base/python.exe');
+const portableVenv = path.join(installedRuntime, 'venv/pyvenv.cfg');
+const present = async (file) =>
+  fsp.lstat(file).then(
+    (stat) => stat.isFile() && !stat.isSymbolicLink(),
+    (error) => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    },
+  );
+const hasBase = await present(portableBase);
+const hasVenv = await present(portableVenv);
+if (hasBase !== hasVenv)
+  throw new Error('Installed Python runtime has an incomplete base/venv layout');
+let baseSource = null;
+if (!hasBase) {
+  const venvConfig = path.join(installedRuntime, 'pyvenv.cfg');
+  if (!(await present(venvConfig)))
+    throw new Error('Installed Python venv configuration is missing');
+  const home = (await fsp.readFile(venvConfig, 'utf8')).match(/^home\s*=\s*(.+)$/im)?.[1].trim();
+  if (!home || !path.isAbsolute(home) || !(await present(path.join(home, 'python.exe'))))
+    throw new Error('Installed Python base interpreter is missing');
+  baseSource = home;
+}
 for (const asset of downloads) {
   const file = path.join(downloadRoot, asset.filename);
   const stat = await fsp.lstat(file).catch((error) => {
@@ -86,11 +112,12 @@ async function tree(source, relative) {
     )
       throw new Error('Completed seeds cannot be resumed');
   } else await fsp.mkdir(destination, { recursive: false });
-  const runtime = path.dirname(path.dirname(config.python_executable));
   const packageRelative = path.join('tts/packages', path.basename(config.package_root));
-  const runtimeRelative = path.join('tts/runtime', path.basename(runtime));
   const voiceRelative = path.join('tts/voice-stores', path.basename(config.voice_store));
-  await tree(runtime, runtimeRelative);
+  if (baseSource) {
+    await tree(baseSource, path.join(runtimeRelative, 'base'));
+    await tree(installedRuntime, path.join(runtimeRelative, 'venv'));
+  } else await tree(installedRuntime, runtimeRelative);
   await tree(config.package_root, packageRelative);
   await tree(config.voice_store, voiceRelative);
   for (const item of inventory.model_files)
@@ -103,8 +130,8 @@ async function tree(source, relative) {
     if ((await hash(path.join(destination, packageRelative, item.path))) !== item.sha256)
       throw new Error('Installed package pin differs');
   for (const item of inventory.dependencies) {
-    const relative = path.relative(runtime, owned(runtime, item.path));
-    const target = path.join(destination, runtimeRelative, relative);
+    const relative = path.relative(installedRuntime, owned(installedRuntime, item.path));
+    const target = path.join(destination, runtimeRelative, baseSource ? 'venv' : '', relative);
     if ((await hash(target)) !== item.sha256) throw new Error('Native dependency differs');
     item.path = target;
   }

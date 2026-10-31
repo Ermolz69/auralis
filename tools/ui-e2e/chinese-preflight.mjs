@@ -150,6 +150,18 @@ export async function inspectChineseCase(spec, options = {}) {
       throw new Error(
         `Missing or changed seed files (first ${missing.length}): ${missing.join(', ')}`,
       );
+    if (!seen.has('tts-runtime.json')) throw new Error('Runtime seed lacks tts-runtime.json');
+    const config = await json(path.join(directory, 'tts-runtime.json'));
+    const python = owned(directory, config.python_executable);
+    const runtime = path.dirname(path.dirname(python));
+    for (const file of [
+      python,
+      path.join(runtime, 'venv/pyvenv.cfg'),
+      owned(directory, path.join(config.package_root, 'integrity.json')),
+    ]) {
+      const relative = path.relative(directory, owned(directory, file)).replaceAll('\\', '/');
+      if (!seen.has(relative)) throw new Error(`Runtime seed lacks ${relative}`);
+    }
     add('runtime-seed', 'passed', {
       files: seed.files.length,
       bytes,
