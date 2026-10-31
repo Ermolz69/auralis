@@ -198,8 +198,9 @@ tasks:
     vars:
       MODE: '{{default "smoke" .MODE}}'
       SCOPE: '{{default "full-source" .SCOPE}}'
+      SELECTIONS: '{{default "" .SELECTIONS}}'
     cmds:
-      - node tools/ui-e2e/freeze-connected.mjs "{{.CASE}}" "{{.SEED}}" "{{.COMPONENTS}}" "{{.MODE}}" "{{.SCOPE}}"
+      - node tools/ui-e2e/freeze-connected.mjs "{{.CASE}}" "{{.SEED}}" "{{.COMPONENTS}}" "{{.MODE}}" "{{.SCOPE}}" "{{.SELECTIONS}}"
   report:
     desc: Read the portable report for an existing UI run
     requires:

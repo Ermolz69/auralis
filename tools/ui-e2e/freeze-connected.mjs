@@ -1,11 +1,12 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { storage, idPattern, json, validateSpec } from './core.mjs';
+import { root, storage, owned, idPattern, json, validateSpec } from './core.mjs';
 import { candidateIdentity } from './session.mjs';
 import { inferenceDraft } from './spec-defaults.mjs';
 import { freezeSelections } from './freeze-selections.mjs';
 
-const [caseId, seedId, componentId, mode = 'smoke', scope = 'full-source'] = process.argv.slice(2);
+const [caseId, seedId, componentId, mode = 'smoke', scope = 'full-source', selectionsFile = ''] =
+  process.argv.slice(2);
 if (
   ![caseId, seedId, componentId].every((value) => idPattern.test(value ?? '')) ||
   !['smoke', 'real'].includes(mode)
@@ -28,6 +29,25 @@ const spec = {
 };
 if (mode === 'smoke') spec.mode = 'component-smoke';
 else {
+  const selectionPath = selectionsFile ? owned(root, path.resolve(root, selectionsFile)) : null;
+  if (selectionPath && (await fsp.realpath(selectionPath)) !== selectionPath)
+    throw new Error('Selections file must not be redirected');
+  const selections = selectionsFile
+    ? await json(selectionPath, 16 * 1024)
+    : [
+        {
+          engine_id: 'voxcpm2',
+          profile_id: 'native-plan-voxcpm2',
+          voice_id: 'marina_elevenlabs_ru',
+          reference_id: 'ref-voxcpm2-neutral',
+        },
+        {
+          engine_id: 'espeech',
+          profile_id: 'native-plan-espeech',
+          voice_id: 'alex_analyst_elevenlabs_ru',
+          reference_id: 'ref-espeech-neutral',
+        },
+      ];
   Object.assign(spec, {
     ...inferenceDraft(scope),
     source_url: 'https://www.youtube.com/watch?v=HRaa8kb1EhE',
@@ -36,20 +56,7 @@ else {
     edit_text: 'В центре Сеула, на перекрёстке улицы Ханбок.',
     max_source_media_bytes: 1073741824,
     allow_unverified_neutral: true,
-    engines: [
-      {
-        engine_id: 'voxcpm2',
-        profile_id: 'native-plan-voxcpm2',
-        voice_id: 'marina_elevenlabs_ru',
-        reference_id: 'ref-voxcpm2-neutral',
-      },
-      {
-        engine_id: 'espeech',
-        profile_id: 'native-plan-espeech',
-        voice_id: 'alex_analyst_elevenlabs_ru',
-        reference_id: 'ref-espeech-neutral',
-      },
-    ],
+    engines: selections,
   });
   if (spec.install_translation)
     spec.runtime_seed = {
