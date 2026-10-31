@@ -91,10 +91,16 @@ export async function story(
           throw new Blocked(
             'This frozen case permits readiness inspection only; inference requires pinned runtime assets and selections',
           );
-        await page
-          .getByRole('button', { name: 'Подготовить перевод с китайского', exact: true })
-          .click();
         const translation = page.getByRole('region', { name: 'Перевод субтитров', exact: true });
+        await clickOnce(
+          page.getByRole('button', { name: 'Подготовить перевод с китайского', exact: true }),
+          () =>
+            readyOrError(
+              page.getByRole('button', { name: 'Начать перевод', exact: true }),
+              page.getByRole('region', { name: 'Исходные субтитры', exact: true }),
+              Math.min(120000, remaining()),
+            ),
+        );
         return clickOnce(page.getByRole('button', { name: 'Начать перевод', exact: true }), () =>
           observeUntil(async () => {
             const status = await translation
@@ -213,38 +219,48 @@ export async function story(
         }
         const saved = panel.getByLabel('Сохранённые запуски', { exact: true });
         const oldRunIds = (await saved.count())
-          ? await saved.locator('option').evaluateAll((options) =>
-              options.map((option) => option.value).filter(Boolean),
-            )
+          ? await saved
+              .locator('option')
+              .evaluateAll((options) => options.map((option) => option.value).filter(Boolean))
           : [];
-        const prepareButton = panel.getByRole('button', { name: 'Подготовить озвучку', exact: true });
+        const prepareButton = panel.getByRole('button', {
+          name: 'Подготовить озвучку',
+          exact: true,
+        });
         await prepareButton.click();
         let reselected = false;
-        const runId = await observeUntil(async () => {
-          const error = panel.getByRole('alert').first();
-          if (await error.isVisible())
-            throw uiFailure(await error.innerText(), 'Speech preparation');
-          if (!(await saved.count())) return null;
-          const newRunIds = await saved.locator('option').evaluateAll(
-            (options, previous) =>
-              options
-                .map((option) => option.value)
-                .filter((value) => value && !previous.includes(value)),
-            oldRunIds,
-          );
-          if (newRunIds.length !== 1) return null;
-          const id = newRunIds[0];
-          if ((await saved.inputValue()) !== id) {
-            await saved.selectOption(id);
-            reselected = true;
-          }
-          if (!(await prepareButton.isEnabled()) ||
-              !(await panel.getByRole('button', { name: 'Озвучить', exact: true }).isVisible()))
-            return null;
-          if (await error.isVisible())
-            throw uiFailure(await error.innerText(), 'Speech preparation');
-          return id;
-        }, Math.min(180000, remaining())).catch(async (error) => {
+        const runId = await observeUntil(
+          async () => {
+            const error = panel.getByRole('alert').first();
+            if (await error.isVisible())
+              throw uiFailure(await error.innerText(), 'Speech preparation');
+            if (!(await saved.count())) return null;
+            const newRunIds = await saved
+              .locator('option')
+              .evaluateAll(
+                (options, previous) =>
+                  options
+                    .map((option) => option.value)
+                    .filter((value) => value && !previous.includes(value)),
+                oldRunIds,
+              );
+            if (newRunIds.length !== 1) return null;
+            const id = newRunIds[0];
+            if ((await saved.inputValue()) !== id) {
+              await saved.selectOption(id);
+              reselected = true;
+            }
+            if (
+              !(await prepareButton.isEnabled()) ||
+              !(await panel.getByRole('button', { name: 'Озвучить', exact: true }).isVisible())
+            )
+              return null;
+            if (await error.isVisible())
+              throw uiFailure(await error.innerText(), 'Speech preparation');
+            return id;
+          },
+          Math.min(180000, remaining()),
+        ).catch(async (error) => {
           if (error.message.startsWith('UI state was not confirmed'))
             error.message += `; speech panel: ${(await panel.innerText()).slice(0, 2500)}`;
           throw error;

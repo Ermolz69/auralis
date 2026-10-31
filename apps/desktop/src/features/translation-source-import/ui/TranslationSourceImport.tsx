@@ -8,6 +8,7 @@ import {
 } from '@/entities/translation';
 import type { Artifact } from '@/shared/api/contracts/artifact';
 import type { TranslationFormat, TranslationLink } from '@/shared/api/contracts/translation';
+import { describeCommandError } from '@/shared/api/contracts/error';
 import { Button } from '@/shared/ui/button';
 
 type Props = { projectId: string; sourceArtifactId?: string; onTranslationPrepared?: () => void };
@@ -49,7 +50,7 @@ export function TranslationSourceImport({
       })
       .catch((reason: unknown) => {
         if (!active) return;
-        setError(reason instanceof Error ? reason.message : 'Не удалось загрузить исходники');
+        setError(describeCommandError(reason, 'Не удалось загрузить исходники'));
         setLoading(false);
       });
     return () => {
@@ -76,7 +77,7 @@ export function TranslationSourceImport({
       await importTranslationSource(projectId, selected, format);
       setRevision((value) => value + 1);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось импортировать субтитры');
+      setError(describeCommandError(reason, 'Не удалось импортировать субтитры'));
     } finally {
       setImporting(false);
     }
@@ -109,7 +110,7 @@ export function TranslationSourceImport({
       setRevision((value) => value + 1);
       onTranslationPrepared?.();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось подготовить перевод');
+      setError(describeCommandError(reason, 'Не удалось подготовить перевод'));
     } finally {
       setPreparing(null);
     }

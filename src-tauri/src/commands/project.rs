@@ -221,18 +221,28 @@ pub async fn start_project_mock_pipeline_cmd(
     project_id: String,
     subtitle_track_id: Option<String>,
     subtitle_language: Option<String>,
+    subtitle_format: Option<String>,
     subtitle_auto_generated: Option<bool>,
     usecases: State<'_, Arc<AppUseCases>>,
 ) -> Result<CreateProjectResponse, CommandError> {
     crate::observability::command::observe("start_project_mock_pipeline_cmd", async {
         let pid = parse_project_id(&project_id)?;
 
+        let format = match subtitle_format.as_deref() {
+            Some("srt") => "srt",
+            Some("vtt") | None => "vtt",
+            Some(_) => {
+                return Err(CommandError::Validation(
+                    "Unsupported subtitle format".into(),
+                ));
+            }
+        };
         let selected_subtitle_track = match (subtitle_track_id, subtitle_language) {
             (Some(id), Some(language)) => Some(domain::media::SubtitleTrack {
                 id,
                 language,
                 label: None,
-                format: Some("vtt".into()),
+                format: Some(format.into()),
                 is_auto_generated: subtitle_auto_generated.unwrap_or(false),
             }),
             _ => None,

@@ -107,4 +107,16 @@ describe('TranslationSourceImport', () => {
     );
     expect(await screen.findByText('Перевод подготовлен')).not.toBeNull();
   });
+
+  it('shows a backend validation error when a subtitle source cannot be prepared', async () => {
+    listOriginalSubtitles.mockReset().mockResolvedValue([{ ...artifact, state: 'ready' }]);
+    beginTranslationRun.mockRejectedValue({ code: 'VALIDATION', message: 'Invalid input source' });
+    render(<TranslationSourceImport projectId={projectId} />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Подготовить перевод с китайского' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Invalid input source');
+  });
 });
