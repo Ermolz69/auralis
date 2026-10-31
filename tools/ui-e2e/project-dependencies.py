@@ -7,7 +7,8 @@ from packaging.requirements import Requirement
 
 source = Path(sys.argv[1]).resolve()
 config = json.loads((source / "tts-runtime.json").read_text(encoding="utf-8"))
-runtime = Path(config["python_executable"]).parent.parent
+python = Path(config["python_executable"])
+runtime = python.parent.parent.parent if python.parent.name.lower() == "scripts" and python.parent.parent.name.lower() == "venv" else python.parent.parent
 normalize = lambda name: re.sub(r"[-_.]+", "-", name).lower()
 distributions = {normalize(item.metadata["Name"]): item for item in importlib.metadata.distributions(path=[str(Path(config["package_root"])), str(runtime / "venv/Lib/site-packages")])}
 pending = ["voxscript-contract"]

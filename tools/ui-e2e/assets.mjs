@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { root, storage, owned, hash, json, idPattern } from './core.mjs';
+import { configurePortableVenv } from './relocate.mjs';
 
 const id = process.argv[2];
 const resume = process.argv[3] === 'resume';
@@ -118,6 +119,7 @@ async function tree(source, relative) {
     await tree(baseSource, path.join(runtimeRelative, 'base'));
     await tree(installedRuntime, path.join(runtimeRelative, 'venv'));
   } else await tree(installedRuntime, runtimeRelative);
+  await configurePortableVenv(path.join(destination, runtimeRelative));
   await tree(config.package_root, packageRelative);
   await tree(config.voice_store, voiceRelative);
   for (const item of inventory.model_files)
@@ -139,7 +141,7 @@ async function tree(source, relative) {
   await fsp.writeFile(inventoryFile, JSON.stringify(inventory, null, 2));
   const seeded = {
     ...config,
-    python_executable: path.join(destination, runtimeRelative, 'base/python.exe'),
+    python_executable: path.join(destination, runtimeRelative, 'venv/Scripts/python.exe'),
     package_root: path.join(destination, packageRelative),
     voice_store: path.join(destination, voiceRelative),
     profile_root: path.join(destination, packageRelative, 'share/puza-tts/profiles'),

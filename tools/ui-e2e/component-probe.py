@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 
 configuration = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-runtime = Path(configuration["python_executable"]).parent.parent
+python = Path(configuration["python_executable"])
+runtime = python.parent.parent.parent if python.parent.name.lower() == "scripts" and python.parent.parent.name.lower() == "venv" else python.parent.parent
 sys.path.insert(0, configuration["package_root"])
 sys.path.insert(1, str(runtime / "venv/Lib/site-packages"))
 from voxscript_contract.api import load_voice_manifest

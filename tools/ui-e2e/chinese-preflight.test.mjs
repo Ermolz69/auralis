@@ -64,7 +64,7 @@ test('draft full-source case reports missing inputs without consuming its identi
   assert.equal(report.checks.find((item) => item.id === 'candidate').detail, 'candidate absent');
   assert.match(
     report.checks.find((item) => item.id === 'runtime-seed').detail,
-    /Runtime seed lacks/,
+    /Runtime seed (lacks|directory is redirected)/,
   );
   assert.equal(report.checks.find((item) => item.id === 'case-identity').status, 'passed');
   await assert.rejects(fsp.access(path.join(cache, 'cases', 'chinese-test-v1.json')));

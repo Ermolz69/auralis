@@ -3,6 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { root, hash, json, owned, idPattern, UnconfirmedCleanup } from './core.mjs';
 import { runInstaller } from './installer.mjs';
+import { portableRuntimeRoot } from './relocate.mjs';
 
 export function numericalLibraryFiles(files) {
   return files.filter((item) =>
@@ -47,7 +48,7 @@ export async function verifyPcmReadOnly(
   );
   assert.equal(await fsp.realpath(helper), helper);
   assert.equal(await hash(helper, remaining), helperSha);
-  const runtime = path.dirname(path.dirname(config.python_executable));
+  const runtime = portableRuntimeRoot(config.python_executable);
   const site_packages = owned(profile, path.join(runtime, 'venv/Lib/site-packages'));
   const library_files = numericalLibraryFiles(spec.runtime_seed.files).map((item) => ({
     path: owned(profile, path.join(profile, item.path)),

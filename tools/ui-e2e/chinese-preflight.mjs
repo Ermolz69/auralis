@@ -5,6 +5,7 @@ import { root, storage, json, hash, owned, validateSpec, idPattern } from './cor
 import { candidateIdentity } from './session.mjs';
 import { requireQuiescent } from './processes.mjs';
 import { validateSeedPath } from './seed.mjs';
+import { portableRuntimeRoot } from './relocate.mjs';
 
 const sourceUrl = 'https://www.youtube.com/watch?v=HRaa8kb1EhE';
 const subtitleHash = '868dc24073183cfd9e5f41ded3eb0cca34b6faad53e008a8b50ddb6f79c49735';
@@ -153,7 +154,12 @@ export async function inspectChineseCase(spec, options = {}) {
     if (!seen.has('tts-runtime.json')) throw new Error('Runtime seed lacks tts-runtime.json');
     const config = await json(path.join(directory, 'tts-runtime.json'));
     const python = owned(directory, config.python_executable);
-    const runtime = path.dirname(path.dirname(python));
+    const runtime = portableRuntimeRoot(python);
+    if (
+      path.basename(path.dirname(python)).toLowerCase() !== 'scripts' ||
+      path.basename(path.dirname(path.dirname(python))).toLowerCase() !== 'venv'
+    )
+      throw new Error('Runtime seed must use its portable venv interpreter');
     for (const file of [
       python,
       path.join(runtime, 'venv/pyvenv.cfg'),
