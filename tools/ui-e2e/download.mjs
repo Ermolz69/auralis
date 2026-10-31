@@ -46,7 +46,7 @@ export async function download(page, report, spec, remaining, admit = acquireDow
     success = await report.step(
       'chinese-srt',
       async () => {
-        const track = page.getByRole('radio', { name: /Китайский.*SRT.*авторские/i });
+        const track = page.locator('input[name="youtube-subtitle-track"][value="zh-manual-srt"]');
         await track.waitFor({ state: 'attached', timeout: Math.min(120000, remaining()) });
         assert.equal(await track.count(), 1, 'Expected exactly one manual Chinese SRT track');
         await track.press('Space');
