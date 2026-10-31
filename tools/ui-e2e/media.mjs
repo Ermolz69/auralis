@@ -8,7 +8,7 @@ import { verifyRawLayout } from './layout.mjs';
 import { verifyTranslationLineage } from './lineage-translation.mjs';
 import { createHash } from 'node:crypto';
 import { verifySpeechEvidence } from './speech-evidence.mjs';
-import { sourceCues, timingDigest, verifyCueCoverage } from './cues.mjs';
+import { sourceCues, sourceSrt, timingDigest, verifyCueCoverage } from './cues.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { verifyChunks } from './chunks.mjs';
@@ -35,9 +35,12 @@ export async function verifySources(profile, spec, { candidate, remaining = () =
     const bytes = (await fsp.stat(file)).size;
     assert.ok(bytes > 0 && bytes <= 1073741824, 'Acquired source exceeds its frozen byte budget');
     const sha256 = await hash(file, remaining);
+    let canonicalSrtSha256;
     if (/subtitle/i.test(artifact.kind)) {
-      assert.equal(sha256, spec.source_subtitle_sha256, 'Chinese subtitle source changed');
-      const cues = sourceCues(await fsp.readFile(file, 'utf8'));
+      const srt = sourceSrt(await fsp.readFile(file, 'utf8'));
+      canonicalSrtSha256 = createHash('sha256').update(srt).digest('hex');
+      assert.equal(canonicalSrtSha256, spec.source_subtitle_sha256, 'Chinese subtitle source changed');
+      const cues = sourceCues(srt);
       if (spec.expected_cue_count !== undefined)
         assert.equal(cues.length, spec.expected_cue_count, 'Original cue count differs');
       if (spec.source_timing_sha256)
@@ -61,7 +64,7 @@ export async function verifySources(profile, spec, { candidate, remaining = () =
         tolerance_ms: spec.source_duration_tolerance_ms,
       });
     }
-    facts.push({ artifact_id: artifact.id, kind: artifact.kind, sha256, size_bytes: bytes });
+    facts.push({ artifact_id: artifact.id, kind: artifact.kind, sha256, canonicalSrtSha256, size_bytes: bytes });
   }
   return { files: facts };
 }
@@ -132,20 +135,14 @@ export async function verifyAssembly(
         path.join(profile, 'projects'),
         path.join(profile, 'projects', artifact.location_value),
       );
+      const rawSource = await fsp.readFile(sourceFile, 'utf8');
+      const srt = sourceSrt(rawSource);
       assert.equal(
-        await hash(sourceFile, remaining),
+        createHash('sha256').update(srt).digest('hex'),
         spec.source_subtitle_sha256,
         'Original source changed after acquisition',
       );
-      original = sourceCues(
-        await fsp.readFile(
-          owned(
-            path.join(profile, 'projects'),
-            path.join(profile, 'projects', artifact.location_value),
-          ),
-          'utf8',
-        ),
-      );
+      original = sourceCues(srt);
       assert.equal(original.length, spec.expected_cue_count);
     }
     const facts = [];

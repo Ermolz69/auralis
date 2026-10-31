@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sourceCues, timingDigest, verifyCueCoverage } from './cues.mjs';
+import { sourceCues, sourceSrt, timingDigest, verifyCueCoverage } from './cues.mjs';
+
+test('manual Chinese WebVTT converts to the exact numbered SRT source', () => {
+  const vtt =
+    'WEBVTT\nKind: captions\nLanguage: zh\n\n00:00:00.100 --> 00:00:01.000\n你好\n\n00:00:01.500 --> 00:00:03.200\n世界\n';
+  const expected =
+    '1\n00:00:00,100 --> 00:00:01,000\n你好\n\n2\n00:00:01,500 --> 00:00:03,200\n世界\n\n';
+  assert.equal(sourceSrt(vtt), expected);
+  assert.deepEqual(sourceCues(sourceSrt(vtt)), sourceCues(expected));
+  assert.throws(() => sourceSrt(vtt.replace('Language: zh', 'Language: zh-Hant')));
+  assert.throws(() => sourceSrt(vtt.replace('世界', '')));
+});
 
 const srt = '7\n00:00:00,100 --> 00:00:01,000\n你好\n\n9\n00:00:01,500 --> 00:00:03,200\n世界\n';
 test('independent SRT coverage detects matching but truncated approval and plan', () => {

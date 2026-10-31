@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
+export function sourceSrt(source) {
+  const normalized = source.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n');
+  if (!normalized.startsWith('WEBVTT\n')) return normalized;
+  const blocks = normalized.trimEnd().split(/\n[ \t]*\n/);
+  assert.match(blocks.shift(), /^WEBVTT\nKind: captions\nLanguage: zh$/);
+  assert.ok(blocks.length > 0, 'WebVTT has no Chinese cues');
+  return (
+    blocks
+      .map((block, index) => {
+        const lines = block.split('\n');
+        assert.match(
+          lines[0],
+          /^\d{2,}:\d{2}:\d{2}\.\d{3} --> \d{2,}:\d{2}:\d{2}\.\d{3}$/,
+          'Unexpected Chinese WebVTT cue',
+        );
+        assert.ok(lines.slice(1).join('\n').trim(), 'Empty Chinese WebVTT cue');
+        return `${index + 1}\n${block.replace(/(\d{2,}:\d{2}:\d{2})\.(\d{3})/g, '$1,$2')}`;
+      })
+      .join('\n\n') + '\n\n'
+  );
+}
+
 export function sourceCues(srt) {
   const stamp = (value) => {
     const match = /^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/.exec(value);
