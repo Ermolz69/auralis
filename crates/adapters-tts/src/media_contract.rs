@@ -63,7 +63,7 @@ impl MediaContractValidator for MediaContractRuntime {
         self.verify()?;
         let mut command = tokio::process::Command::new(&self.python_executable);
         command.arg("-I").arg("-X").arg("utf8").arg("-c")
-            .arg("import sys,importlib.metadata; from pathlib import Path; sys.path.insert(0,sys.argv[1]); assert importlib.metadata.version('voxscript-contract')=='0.3.0'; from voxscript_contract.media_project import validate_media_project; validate_media_project(Path(sys.argv[2]))")
+            .arg("import sys,importlib.metadata; from pathlib import Path; root=Path(sys.argv[1]); packages=[d for d in importlib.metadata.distributions(path=[str(root)]) if d.metadata.get('Name','').lower().replace('_','-')=='voxscript-contract' and d.version=='0.3.0']; assert len(packages)==1; sys.path.insert(0,str(root)); from voxscript_contract.media_project import validate_media_project; validate_media_project(Path(sys.argv[2]))")
             .arg(&self.package_root).arg(root).env_remove("PYTHONPATH").env_remove("PYTHONHOME")
             .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
         let mut child = crate::owned_process::spawn(command).map_err(error)?;

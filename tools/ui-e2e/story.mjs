@@ -217,7 +217,8 @@ export async function story(
               options.map((option) => option.value).filter(Boolean),
             )
           : [];
-        await panel.getByRole('button', { name: 'Подготовить озвучку', exact: true }).click();
+        const prepareButton = panel.getByRole('button', { name: 'Подготовить озвучку', exact: true });
+        await prepareButton.click();
         let reselected = false;
         const runId = await observeUntil(async () => {
           const error = panel.getByRole('alert').first();
@@ -237,9 +238,12 @@ export async function story(
             await saved.selectOption(id);
             reselected = true;
           }
-          return (await panel.getByRole('button', { name: 'Озвучить', exact: true }).isVisible())
-            ? id
-            : null;
+          if (!(await prepareButton.isEnabled()) ||
+              !(await panel.getByRole('button', { name: 'Озвучить', exact: true }).isVisible()))
+            return null;
+          if (await error.isVisible())
+            throw uiFailure(await error.innerText(), 'Speech preparation');
+          return id;
         }, Math.min(30000, remaining()));
         return { ...selection, run_id: runId, reselected };
       }))

@@ -29,6 +29,7 @@ export async function inspectChineseCase(spec, options = {}) {
   const checks = [];
   let seedPython;
   let contractWheel;
+  let mediaContractWheel;
   const add = (id, status, detail) => checks.push({ id, status, detail });
   try {
     validateSpec(spec);
@@ -202,11 +203,14 @@ export async function inspectChineseCase(spec, options = {}) {
   }
 
   try {
-    if (!Array.isArray(spec.component_wheels) || spec.component_wheels.length !== 2)
-      throw new Error('Pin both installed CONTRACT wheels');
+    if (!Array.isArray(spec.component_wheels) || spec.component_wheels.length !== 3)
+      throw new Error('Pin TTS, speech CONTRACT and media CONTRACT wheels');
+    if (!/^[a-f0-9]{40}$/.test(spec.component_commits?.media_contract ?? ''))
+      throw new Error('Pin the media CONTRACT source commit');
     const names = new Set([
       'puza_tts-0.3.0-py3-none-any.whl',
       'voxscript_contract-0.2.0-py3-none-any.whl',
+      'voxscript_contract-0.3.0-py3-none-any.whl',
     ]);
     for (const item of spec.component_wheels) {
       const file = owned(path.join(base, '.cache/ui-e2e/wheels'), path.resolve(base, item.path));
@@ -222,6 +226,8 @@ export async function inspectChineseCase(spec, options = {}) {
         throw new Error(`Component wheel differs: ${item.path}`);
       if (path.basename(file) === 'voxscript_contract-0.2.0-py3-none-any.whl')
         contractWheel = file;
+      if (path.basename(file) === 'voxscript_contract-0.3.0-py3-none-any.whl')
+        mediaContractWheel = file;
     }
     add(
       'component-wheels',
@@ -253,6 +259,26 @@ if field != {'$ref': '#/$defs/id'}:
     }
   } catch (error) {
     add('technical-voice-schema', 'blocked', error.stderr?.trim() || error.message);
+  }
+
+  try {
+    if (!seedPython || !mediaContractWheel)
+      throw new Error('Pinned media CONTRACT wheel and Python are required');
+    const code = `import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as wheel:
+    metadata = wheel.read('voxscript_contract-0.3.0.dist-info/METADATA').decode('utf-8')
+    schema = json.loads(wheel.read('voxscript_contract/schemas/media-project-v1.schema.json'))
+field = schema['properties']['voices']['items']['properties'].get('technical_reference_permission')
+if 'Version: 0.3.0' not in metadata or field != {'type': 'string', 'pattern': '^[a-zA-Z0-9_-]{1,128}$'}:
+    raise SystemExit('Media CONTRACT wheel does not accept bounded technical voice permission')`;
+    await execute(seedPython, ['-I', '-B', '-c', code, mediaContractWheel], {
+      windowsHide: true,
+      timeout: 15000,
+      maxBuffer: 8192,
+    });
+    add('media-contract-schema', 'passed', 'Pinned media CONTRACT wheel accepts technical voice permission');
+  } catch (error) {
+    add('media-contract-schema', 'blocked', error.stderr?.trim() || error.message);
   }
 
   try {
