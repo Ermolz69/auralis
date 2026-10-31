@@ -30,8 +30,8 @@ for selection in selections:
     reference = next(item for item in voice.references
                      if item.engine_id == engine and item.reference_id == reference_id
                      and item.emotion_id == "neutral")
-    if reference.qualification.status not in ("qualified", "unverified"):
-        raise ValueError("The selected neutral reference is unavailable")
+    if reference.qualification.status != "qualified":
+        raise ValueError("Installed CONTRACT requires a qualified neutral reference")
     text = "Техническая проверка контракта без синтеза."
     profile = Path(configuration["profile_root"]) / f"{profile_id}.json"
     profile_data = json.loads(profile.read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ for selection in selections:
         "version": 1, "plan_id": "component-probe", "project_id": "component-probe",
         "mode": "continuous", "source": {"source_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "text_revision": "probe-1", "reviewed_text": text},
-        "review": {"decision_id": "probe-review", "status": "approved", "technical_reference_permission": "technical-component-probe"},
+        "review": {"decision_id": "probe-review", "status": "approved"},
         "profile": {"profile_id": profile_id, "profile_sha256": digest(profile),
             "engine_id": engine, "model_revision": profile_data["model_revision"]},
         "cast": [{"role_id": "narrator", "voice_id": voice_id, "manifest_sha256": digest(file)}],

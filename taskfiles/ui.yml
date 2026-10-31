@@ -32,7 +32,7 @@ tasks:
     cmds:
       - node --test tools/ui-e2e/installer.native.test.mjs
   components:probe:
-    desc: Verify installed CONTRACT and exact neutral-reference permissions without importing model engines or changing voices
+    desc: Verify installed CONTRACT and selected qualified neutral references without importing model engines or changing voices
     requires:
       vars: [ID, SEED, COMPONENTS]
     vars:
