@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { inventory, stopOwned } from './processes.mjs';
 import { OwnedTree } from './lineage.mjs';
 import { UnconfirmedCleanup } from './core.mjs';
@@ -16,7 +17,16 @@ export async function runInstaller(command, args, options, remaining, signal, on
   const baseline = await inventory();
   // Budget and abort are rechecked after the inventory and before creating a child.
   const timeout = installerBudget(remaining, signal);
-  const child = spawn(command, args, options);
+  const channels =
+    options.stdio === 'ignore' ? ['ignore', 'ignore', 'ignore', 'ipc'] : [...options.stdio, 'ipc'];
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('./installer-child.mjs', import.meta.url))],
+    {
+      ...options,
+      stdio: channels,
+    },
+  );
   const tree = child.pid ? new OwnedTree(child.pid, baseline) : null;
   let timer, observer, observation, ownershipError;
   const onAbort = () => {
@@ -43,6 +53,9 @@ export async function runInstaller(command, args, options, remaining, signal, on
     if (!tree) return await completion;
     tree.observe(await inventory());
     tree.assertKnown();
+    await new Promise((resolve, reject) => {
+      child.send({ command, args }, (error) => (error ? reject(error) : resolve()));
+    });
     const processes = async () => {
       const active = tree.observe(await inventory());
       tree.assertKnown();

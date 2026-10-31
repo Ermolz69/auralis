@@ -36,3 +36,16 @@ test(
     );
   },
 );
+
+test(
+  'fast installer is observed before it can exit',
+  { skip: process.platform !== 'win32', timeout: 30000 },
+  async () => {
+    await runInstaller(
+      process.execPath,
+      ['-e', 'process.exit(0)'],
+      { windowsHide: true, stdio: 'ignore' },
+      () => 15000,
+    );
+  },
+);
