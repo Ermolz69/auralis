@@ -13,8 +13,30 @@ test('download release waits for all departing component processes', async () =>
     1000,
     async () => snapshots.shift(),
     async () => { waits += 1; },
+    0,
   );
   assert.equal(waits, 2);
+  assert.equal(result.competing_processes, 0);
+});
+
+test('quiescence restarts its idle window when a late media process appears', async () => {
+  const snapshots = [
+    [],
+    [],
+    [{ name: 'ffmpeg-x86_64-pc-windows-msvc.exe', pid: 42 }],
+    [],
+    [],
+    [],
+  ];
+  let ticks = 0;
+  const result = await waitForComponentQuiescence(
+    10000,
+    async () => snapshots.shift(),
+    async () => { ticks += 1; },
+    2000,
+    () => ticks * 1000,
+  );
+  assert.equal(ticks, 5);
   assert.equal(result.competing_processes, 0);
 });
 

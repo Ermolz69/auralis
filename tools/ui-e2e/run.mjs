@@ -263,7 +263,7 @@ try {
             report,
             spec,
             budget,
-            requireQuiescent,
+            () => waitForComponentQuiescence(Math.min(90000, remaining())),
             admitDownload,
             () =>
               verifySources(path.join(run.directory, 'profile'), spec, { candidate, remaining }),

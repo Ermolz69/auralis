@@ -28,15 +28,33 @@ export async function requireQuiescent() {
   if (active.length) throw new Blocked(competing(active));
   return { competing_processes: 0, observed_at: new Date().toISOString() };
 }
-export async function waitForComponentQuiescence(timeoutMs = 90000, read = inventory, pause = delay) {
-  const deadline = Date.now() + timeoutMs;
+export async function waitForComponentQuiescence(
+  timeoutMs = 90000,
+  read = inventory,
+  pause = delay,
+  stableMs = 3000,
+  now = Date.now,
+) {
+  const deadline = now() + timeoutMs;
+  let idleSince;
+  let lastActive = [];
   for (;;) {
     const active = (await read()).filter((p) => model.test(p.name));
-    if (active.length === 0)
+    const observedAt = now();
+    if (active.length === 0 && idleSince === undefined) idleSince = observedAt;
+    if (active.length !== 0) {
+      idleSince = undefined;
+      lastActive = active;
+    }
+    if (active.length === 0 && observedAt - idleSince >= stableMs)
       return { competing_processes: 0, observed_at: new Date().toISOString() };
-    if (Date.now() >= deadline)
-      throw new Blocked(`Component process did not exit before download release: ${competing(active)}`);
-    await pause(Math.min(500, deadline - Date.now()));
+    if (observedAt >= deadline)
+      throw new Blocked(
+        active.length || lastActive.length
+          ? `Component process did not exit before download release: ${competing(active.length ? active : lastActive)}`
+          : 'Component processes did not remain idle before download release',
+      );
+    await pause(Math.min(500, deadline - observedAt));
   }
 }
 async function signalKnown(records, close, timeout = 15000) {
