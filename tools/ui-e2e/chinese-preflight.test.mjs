@@ -33,10 +33,16 @@ test('draft full-source case reports missing inputs without consuming its identi
       throw new Error('candidate absent');
     },
     requireQuiescent: async () => ({ competing_processes: 0 }),
+    statfs: async () => ({ bavail: 1, bsize: 4096 }),
   });
   assert.equal(report.status, 'blocked');
   assert.equal(report.checks.find((item) => item.id === 'chinese-source').status, 'passed');
   assert.equal(report.checks.find((item) => item.id === 'inference-policy').status, 'blocked');
+  assert.equal(report.checks.find((item) => item.id === 'full-case-freeze').status, 'blocked');
+  assert.deepEqual(report.checks.find((item) => item.id === 'disk-reserve').detail, {
+    available_bytes: 4096,
+    required_bytes: 64 * 1024 ** 3,
+  });
   assert.equal(report.checks.find((item) => item.id === 'candidate').detail, 'candidate absent');
   assert.equal(report.checks.find((item) => item.id === 'case-identity').status, 'passed');
   await assert.rejects(fsp.access(path.join(cache, 'cases', 'chinese-test-v1.json')));

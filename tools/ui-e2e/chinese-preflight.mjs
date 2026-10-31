@@ -46,6 +46,25 @@ export async function inspectChineseCase(spec, options = {}) {
       ? 'Frozen real execution is enabled'
       : 'Draft forbids model execution; freeze and review exact inputs before enabling it',
   );
+  try {
+    validateSpec({ ...spec, allow_inference: true });
+    add('full-case-freeze', 'passed', 'All required real-case fields are pinned');
+  } catch (error) {
+    add('full-case-freeze', 'blocked', error.message);
+  }
+  try {
+    const minimum = 64 * 1024 ** 3;
+    const requested = spec.resource_budget?.min_free_disk_bytes;
+    const required = Number.isSafeInteger(requested) ? Math.max(minimum, requested) : minimum;
+    const stats = await (options.statfs ?? fsp.statfs)(base);
+    const available = stats.bavail * stats.bsize;
+    add('disk-reserve', available >= required ? 'passed' : 'blocked', {
+      available_bytes: available,
+      required_bytes: required,
+    });
+  } catch (error) {
+    add('disk-reserve', 'blocked', error.message);
+  }
 
   const validId = idPattern.test(spec.case_id ?? '');
   const usedCase = validId && (await exists(path.join(cache, 'cases', `${spec.case_id}.json`)));
