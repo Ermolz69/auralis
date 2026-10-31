@@ -5,12 +5,43 @@ import { root, storage, owned, json, hash, idPattern, UnconfirmedCleanup } from 
 import { installComponents } from './components.mjs';
 import { lockSession } from './session.mjs';
 
-const [id, seedId, componentId] = process.argv.slice(2);
+const [id, seedId, componentId, selectionsFile = ''] = process.argv.slice(2);
 if (![id, seedId, componentId].every((value) => idPattern.test(value ?? '')))
   throw new Error('Pin probe, seed and component identities');
 const directory = owned(storage, path.join(storage, 'component-checks', id));
 await fsp.mkdir(path.dirname(directory), { recursive: true });
 await fsp.mkdir(directory);
+const selectionPath = selectionsFile ? owned(root, path.resolve(root, selectionsFile)) : null;
+if (selectionPath && (await fsp.realpath(selectionPath)) !== selectionPath)
+  throw new Error('Selections file must not be redirected');
+const selections = selectionPath
+  ? await json(selectionPath, 16 * 1024)
+  : [
+      {
+        engine_id: 'voxcpm2',
+        profile_id: 'native-plan-voxcpm2',
+        voice_id: 'marina_elevenlabs_ru',
+        reference_id: 'ref-voxcpm2-neutral',
+      },
+      {
+        engine_id: 'espeech',
+        profile_id: 'native-plan-espeech',
+        voice_id: 'alex_analyst_elevenlabs_ru',
+        reference_id: 'ref-espeech-neutral',
+      },
+    ];
+if (
+  !Array.isArray(selections) ||
+  selections.length !== 2 ||
+  selections[0].engine_id !== 'voxcpm2' ||
+  selections[1].engine_id !== 'espeech'
+)
+  throw new Error('Pin one selection for each sequential engine');
+for (const selection of selections)
+  for (const key of ['profile_id', 'voice_id', 'reference_id'])
+    if (!idPattern.test(selection[key] ?? '')) throw new Error(`Invalid ${key} selection`);
+const frozenSelections = path.join(directory, 'selections.json');
+await fsp.writeFile(frozenSelections, JSON.stringify(selections, null, 2), { flag: 'wx' });
 const seed = await json(path.join(storage, 'seeds', `${seedId}.json`), 32 * 1024 * 1024);
 const source = owned(path.join(storage, 'seeds'), path.resolve(root, seed.directory));
 const configFile = path.join(source, 'tts-runtime.json');
@@ -49,6 +80,7 @@ try {
         path.join(root, 'tools/ui-e2e/component-probe.py'),
         path.join(directory, 'tts-runtime.json'),
         path.join(directory, 'validation.json'),
+        frozenSelections,
       ],
       { windowsHide: true, stdio: ['ignore', log.fd, log.fd] },
     );
