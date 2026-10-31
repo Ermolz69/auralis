@@ -1,5 +1,9 @@
 param([string]$ProbePython, [string]$ProbeScript, [string]$CaseId, [switch]$ModelFree)
 $ErrorActionPreference = 'Stop'
+function Test-OfficialSnippingTool($process) {
+    return $process -and $process.Name -eq 'SnippingTool.exe' -and
+        $process.ExecutablePath -like (Join-Path $env:ProgramFiles 'WindowsApps\Microsoft.ScreenSketch_*__8wekyb3d8bbwe\SnippingTool\SnippingTool.exe')
+}
 $modelMutex = [Threading.Mutex]::new($false, 'Global\PUZA_TTS_NATIVE_RENDER')
 $modelLocked = $false
 $modelAdmitted = $false
@@ -38,7 +42,8 @@ try {
                 $modelGpuProcess.ExecutablePath -match ('^' + [regex]::Escape((Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\runtimes\cua_node')) + '\\[0-9a-f]{16}\\bin\\node_modules\\@oai\\sky\\bin\\windows\\codex-computer-use\.exe$')
             )
             $modelEditor = $ModelFree -and $modelGpuProcess -and $modelGpuProcess.Name -in @('UnrealEditor.exe','LiveCodingConsole.exe') -and $modelGpuProcess.ExecutablePath -eq (Join-Path $env:ProgramFiles ('Epic Games\UE_5.3\Engine\Binaries\Win64\' + $modelGpuProcess.Name))
-            if (-not $modelGpuProcess -or ($modelGpuProcess.Name.ToLowerInvariant() -notin $modelDesktopNames -and -not $modelSpotifyGamebar -and -not $modelComputerUse -and -not $modelEditor)) { throw ('GPU compute owner is unknown or is a model: ' + $modelGpuPid) }
+            $modelSnippingTool = Test-OfficialSnippingTool $modelGpuProcess
+            if (-not $modelGpuProcess -or ($modelGpuProcess.Name.ToLowerInvariant() -notin $modelDesktopNames -and -not $modelSpotifyGamebar -and -not $modelComputerUse -and -not $modelEditor -and -not $modelSnippingTool)) { throw ('GPU compute owner is unknown or is a model: ' + $modelGpuPid) }
         }
     }
     $modelGpuUsed = @(& nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>$null)
