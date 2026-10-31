@@ -6,7 +6,8 @@ import path from 'node:path';
 import { selectionIdentities, verifySelectionPins } from './selections.mjs';
 import { hash, owned } from './core.mjs';
 test('installed selection metadata must match the frozen voice, model and reference bytes', async () => {
-  const profile = await fsp.mkdtemp(path.join(os.tmpdir(), 'auralis-ui-pins-'));
+  const temporary = await fsp.realpath(os.tmpdir());
+  const profile = await fsp.mkdtemp(path.join(temporary, 'auralis-ui-pins-'));
   try {
     const profiles = path.join(profile, 'profiles'),
       voices = path.join(profile, 'voices');
@@ -48,6 +49,6 @@ test('installed selection metadata must match the frozen voice, model and refere
     await fsp.writeFile(audio, 'changed reference');
     await assert.rejects(selectionIdentities(profile, [selection]));
   } finally {
-    await fsp.rm(owned(os.tmpdir(), profile), { recursive: true, force: true });
+    await fsp.rm(owned(temporary, profile), { recursive: true, force: true });
   }
 });

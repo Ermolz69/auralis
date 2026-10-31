@@ -31,7 +31,8 @@ test('component seeds cannot carry projects, application jobs or browser state i
 });
 
 test('source evidence resolves managed keys below projects and rejects changed subtitles', async () => {
-  const profile = await fsp.mkdtemp(path.join(os.tmpdir(), 'auralis-ui-source-'));
+  const temporary = await fsp.realpath(os.tmpdir());
+  const profile = await fsp.mkdtemp(path.join(temporary, 'auralis-ui-source-'));
   try {
     const managed = path.join(profile, 'projects', 'one');
     await fsp.mkdir(managed, { recursive: true });
@@ -67,12 +68,13 @@ test('source evidence resolves managed keys below projects and rejects changed s
       /source changed/,
     );
   } finally {
-    await fsp.rm(owned(os.tmpdir(), profile), { recursive: true, force: true });
+    await fsp.rm(owned(temporary, profile), { recursive: true, force: true });
   }
 });
 
 test('candidate verification rejects changed executables and escaped resources before launch', async () => {
-  const base = await fsp.mkdtemp(path.join(os.tmpdir(), 'auralis-ui-candidate-'));
+  const temporaryRoot = await fsp.realpath(os.tmpdir());
+  const base = await fsp.mkdtemp(path.join(temporaryRoot, 'auralis-ui-candidate-'));
   try {
     const bytes = Buffer.from('identity fixture');
     const temporary = path.join(base, 'source');
@@ -105,7 +107,7 @@ test('candidate verification rejects changed executables and escaped resources b
     );
     await assert.rejects(candidateIdentity(base), /owned test directory/);
   } finally {
-    await fsp.rm(owned(os.tmpdir(), base), { recursive: true, force: true });
+    await fsp.rm(owned(temporaryRoot, base), { recursive: true, force: true });
   }
 });
 test('unconfirmed cleanup remains explicit even when later bookkeeping succeeds', async () => {

@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { buildIdentity, buildPaths } from './build-identity.mjs';
 import { owned } from './core.mjs';
 test('build identity includes package and platform inputs and rejects a dirty dependency', async () => {
-  const base = await fsp.mkdtemp(path.join(os.tmpdir(), 'auralis-ui-build-'));
+  const temporary = await fsp.realpath(os.tmpdir());
+  const base = await fsp.mkdtemp(path.join(temporary, 'auralis-ui-build-'));
   const git = (cwd, args) => execFileSync('git', args, { cwd, windowsHide: true, stdio: 'pipe' });
   const commit = (cwd) => {
     git(cwd, ['add', '.']);
@@ -46,6 +47,6 @@ test('build identity includes package and platform inputs and rejects a dirty de
     await fsp.writeFile(path.join(dependency, 'source.rs'), '// changed');
     await assert.rejects(buildIdentity(base), /must be clean/);
   } finally {
-    await fsp.rm(owned(os.tmpdir(), base), { recursive: true, force: true });
+    await fsp.rm(owned(temporary, base), { recursive: true, force: true });
   }
 });

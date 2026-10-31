@@ -8,7 +8,8 @@ import { inspectChineseCase } from './chinese-preflight.mjs';
 import { inferenceDraft } from './spec-defaults.mjs';
 
 test('draft full-source case reports missing inputs without consuming its identity', async (t) => {
-  const base = await fsp.mkdtemp(path.join(os.tmpdir(), 'auralis-chinese-preflight-'));
+  const temporary = await fsp.realpath(os.tmpdir());
+  const base = await fsp.mkdtemp(path.join(temporary, 'auralis-chinese-preflight-'));
   t.after(() => fsp.rm(base, { recursive: true, force: true }));
   const cache = path.join(base, '.cache/ui-e2e');
   const seedDirectory = path.join(cache, 'seeds/invalid-venv');
@@ -64,7 +65,7 @@ test('draft full-source case reports missing inputs without consuming its identi
   assert.equal(report.checks.find((item) => item.id === 'candidate').detail, 'candidate absent');
   assert.match(
     report.checks.find((item) => item.id === 'runtime-seed').detail,
-    /Runtime seed (lacks|directory is redirected)/,
+    /Runtime seed must use its portable venv interpreter/,
   );
   assert.equal(report.checks.find((item) => item.id === 'case-identity').status, 'passed');
   await assert.rejects(fsp.access(path.join(cache, 'cases', 'chinese-test-v1.json')));
