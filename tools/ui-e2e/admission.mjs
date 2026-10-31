@@ -29,7 +29,8 @@ export async function acquireDownloadAdmission() {
   guardian.on('error', (error) => {
     spawnError = error;
   });
-  const deadline = Date.now() + 30000;
+  // CIM, WSL and GPU ownership inspection can take longer while the desktop is starting.
+  const deadline = Date.now() + 120000;
   while (
     !output.includes('\n') &&
     !spawnError &&
