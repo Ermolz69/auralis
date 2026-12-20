@@ -15,7 +15,8 @@ mod source_snapshot;
 pub use auralis_translation_sqlite::TranslateDb;
 pub use format_inspector::FormatInspector;
 pub use installed_packages::{
-    TranslationPackageError, TranslationPackageService, TranslationPackageStatus,
+    PackageInstallation, TranslationPackageError, TranslationPackageService,
+    TranslationPackageStatus,
 };
 pub use managed_runtime::{DEFAULT_RAM_CACHE_MIB, ManagedLlamaRuntime, ManagedRuntimeConfig};
 pub use project_cleanup::TranslateProjectCleanup;

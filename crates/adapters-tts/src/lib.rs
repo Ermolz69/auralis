@@ -2,6 +2,7 @@ mod catalog;
 mod client;
 mod execute;
 mod framed;
+mod installation;
 mod integrity;
 #[cfg(test)]
 mod integrity_tests;
@@ -17,6 +18,7 @@ pub use execute::{
     SavedCheckpoint, TtsCompleted, TtsExecutionObserver, TtsExecutionOutcome, TtsExecutionRequest,
 };
 pub use framed::WorkerFrameReader;
+pub use installation::{InstalledFiles, TtsInstallation};
 pub use preflight::{TtsCapabilities, TtsCatalog, TtsComposed, TtsValidated};
 pub use protocol::{WorkerEvent, WorkerIdentity, WorkerProtocol};
 pub use result_verification::verify_result_files;

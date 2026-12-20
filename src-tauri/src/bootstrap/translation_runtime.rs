@@ -23,6 +23,12 @@ struct TranslationRuntimeSettings {
 }
 
 pub fn load(paths: &AppPaths) -> Result<Option<Arc<dyn TranslationModelRuntimePort>>, PortError> {
+    read_config(paths)?
+        .map(|config| ManagedLlamaRuntime::new(config).map(|runtime| Arc::new(runtime) as _))
+        .transpose()
+}
+
+pub(super) fn read_config(paths: &AppPaths) -> Result<Option<ManagedRuntimeConfig>, PortError> {
     let path = paths.translation_runtime_config();
     let bytes = match std::fs::metadata(&path) {
         Ok(metadata) if metadata.len() <= MAX_CONFIG_BYTES => {
@@ -49,8 +55,7 @@ pub fn load(paths: &AppPaths) -> Result<Option<Arc<dyn TranslationModelRuntimePo
         startup_timeout: Duration::from_secs(settings.startup_timeout_seconds),
         readiness_interval: Duration::from_millis(settings.readiness_interval_milliseconds),
     };
-    let runtime = ManagedLlamaRuntime::new(config)?;
-    Ok(Some(Arc::new(runtime)))
+    Ok(Some(config))
 }
 
 fn default_ram_cache_mib() -> u32 {

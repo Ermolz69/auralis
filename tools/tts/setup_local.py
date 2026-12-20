@@ -34,6 +34,62 @@ def atomic_json(path: Path, value: dict) -> None:
     os.replace(temporary, path)
 
 
+def install_voices(source_root: Path, voice_store: Path) -> None:
+    from voxscript_contract.voices import import_legacy_voice, load_voice_manifest
+
+    voice_store.mkdir(parents=True, exist_ok=True)
+    packaged_sources = sorted(source_root.glob("*.pvoice"))
+    try:
+        from voxscript_contract.voice_package import install_voice_package, package_manifest, read_voice_package, write_voice_package
+        from voxscript_contract.voices import voice_manifest_path
+    except ImportError:
+        if packaged_sources:
+            raise ValueError("Installed CONTRACT does not support .pvoice; update the pinned runtime")
+        for voice in ("ciri", "geralt"):
+            for engine in ("voxcpm2", "espeech"):
+                voice_id = f"{voice}_{engine}"
+                destination = voice_store / voice_id
+                if not destination.exists():
+                    import_legacy_voice(source_root / voice, destination, engine_id=engine, voice_id=voice_id, display_name=voice.capitalize(), description=f"Local Auralis {engine} reference copy")
+                if load_voice_manifest(destination / "voice.json").voice_id != voice_id:
+                    raise ValueError(f"Voice identity differs: {voice_id}")
+        return
+    if packaged_sources:
+        for source in packaged_sources:
+            voice = package_manifest(source)
+            if (source_root / voice.voice_id).exists():
+                raise ValueError(f"Source has both directory and package for {voice.voice_id}")
+            destination = voice_store / source.name
+            if destination.exists():
+                if read_voice_package(destination) != read_voice_package(source):
+                    raise ValueError(f"Installed voice differs from source: {voice.voice_id}")
+            elif (voice_store / voice.voice_id).exists():
+                raise ValueError(f"Installed directory conflicts with package: {voice.voice_id}")
+            else:
+                install_voice_package(source, voice_store)
+            load_voice_manifest(destination)
+
+    if not packaged_sources and not any((source_root / voice).is_dir() for voice in ("ciri", "geralt")):
+        raise ValueError("Voice source has no .pvoice files or legacy Ciri/Geralt directories")
+    for voice in ["ciri", "geralt"]:
+        if not (source_root / voice).is_dir():
+            continue
+        for engine in ["voxcpm2", "espeech"]:
+            voice_id = f"{voice}_{engine}"
+            destination = voice_store / f"{voice_id}.pvoice"
+            existing = voice_manifest_path(voice_store, voice_id)
+            if existing.exists():
+                loaded = load_voice_manifest(existing)
+            else:
+                with tempfile.TemporaryDirectory(prefix="auralis-voice-", dir=voice_store.parent) as temporary:
+                    source = Path(temporary) / voice_id
+                    import_legacy_voice(source_root / voice, source, engine_id=engine, voice_id=voice_id, display_name=voice.capitalize(), description=f"Local Auralis {engine} reference copy")
+                    write_voice_package(source, destination)
+                loaded = load_voice_manifest(destination)
+            if loaded.voice_id != voice_id:
+                raise ValueError(f"Voice identity differs: {voice_id}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     workspace = Path(__file__).resolve().parents[3]
@@ -76,18 +132,8 @@ def main() -> None:
         subprocess.run([sys.executable, "-m", "pip", "install", "--no-index", "--no-deps", "--upgrade", "--target", str(packages), *map(str, wheel_files)], check=True)
         atomic_json(packages / "installation.json", {"version": 1, "wheels": {path.name: digest(path) for path in wheel_files}})
     sys.path.insert(0, str(packages))
-    from voxscript_contract.voices import import_legacy_voice, load_voice_manifest
     voice_store = root / "tts/voices"
-    voice_store.mkdir(parents=True, exist_ok=True)
-    for voice in ["ciri", "geralt"]:
-        for engine in ["voxcpm2", "espeech"]:
-            voice_id = f"{voice}_{engine}"
-            destination = voice_store / voice_id
-            if not destination.exists():
-                import_legacy_voice(args.voice_source / voice, destination, engine_id=engine, voice_id=voice_id, display_name=voice.capitalize(), description=f"Local Auralis {engine} reference copy")
-            loaded = load_voice_manifest(destination / "voice.json")
-            if loaded.voice_id != voice_id:
-                raise ValueError(f"Voice identity differs: {voice_id}")
+    install_voices(args.voice_source, voice_store)
     profiles = packages / "share/puza-tts/profiles"
     if not profiles.is_dir():
         raise ValueError("The installed wheel did not include its engine profiles")

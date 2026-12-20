@@ -1,7 +1,7 @@
 use super::catalog;
 use super::runtime::InstalledPackageRuntime;
 use super::selection::PackageSelection;
-use super::{TranslationPackageError, TranslationPackageStatus};
+use super::{PackageInstallation, TranslationPackageError, TranslationPackageStatus};
 use crate::{DEFAULT_RAM_CACHE_MIB, ManagedLlamaRuntime, ManagedRuntimeConfig};
 use auralis_translation_llamacpp::{
     ReleaseAsset, ReleaseManifest, hash_file, verify_runtime_files,
@@ -40,14 +40,45 @@ impl TranslationPackageService {
         let installed = self.validate_structure(&release).is_ok();
         let selected =
             PackageSelection::load(&self.selection_file).is_ok_and(|value| value.is_some());
-        Ok(TranslationPackageStatus {
+        Ok(Self::package_status(release.id, installed, selected))
+    }
+
+    pub fn inspect(
+        &self,
+    ) -> Result<(TranslationPackageStatus, PackageInstallation), TranslationPackageError> {
+        let _guard = self.lock_installation()?;
+        let release = catalog::release()?;
+        let selection = PackageSelection::load(&self.selection_file);
+        let selected = selection.as_ref().is_ok_and(|value| value.is_some());
+        let installed = self.validate_structure(&release).is_ok();
+        let missing = std::fs::symlink_metadata(self.package_root(&release))
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+        let installation = if selection.is_err() || (!installed && (selected || !missing)) {
+            PackageInstallation::Damaged
+        } else if installed {
+            PackageInstallation::Installed
+        } else {
+            PackageInstallation::Missing
+        };
+        Ok((
+            Self::package_status(release.id, installed, selected),
+            installation,
+        ))
+    }
+
+    fn package_status(
+        release_id: String,
+        installed: bool,
+        selected: bool,
+    ) -> TranslationPackageStatus {
+        TranslationPackageStatus {
             schema_version: STATUS_SCHEMA_VERSION,
-            release_id: release.id,
+            release_id,
             backend: catalog::BACKEND.to_owned(),
             supported: cfg!(all(target_os = "windows", target_arch = "x86_64")),
             installed,
             selected: selected && installed,
-        })
+        }
     }
 
     pub fn install(&self) -> Result<TranslationPackageStatus, TranslationPackageError> {

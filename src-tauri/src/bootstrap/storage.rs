@@ -131,16 +131,18 @@ async fn setup_storage_with_lease(
 
     let tx_gateway: crate::state::RuntimeStorageUnitOfWork =
         Arc::new(SqliteStorageUnitOfWork::new(pool.clone()));
+    let media_contract = adapters_tts::media_contract::MediaContractRuntime::load(
+        &app_paths.media_contract_config(),
+    );
 
     Ok((
         RuntimeServices {
+            media_contract_configured: media_contract.is_ok(),
             media_projects: Arc::new(
                 adapters_storage::sqlite::media_project::LocalMediaProjects::new(
                     pool.clone(),
                     app_paths.projects(),
-                    match adapters_tts::media_contract::MediaContractRuntime::load(
-                        &app_paths.root().join("project-runtime.json"),
-                    ) {
+                    match media_contract {
                         Ok(runtime) => Arc::new(runtime),
                         Err(error) => {
                             Arc::new(adapters_tts::media_contract::UnavailableMediaContract(

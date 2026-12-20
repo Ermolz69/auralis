@@ -11,6 +11,7 @@ export type StudioAction =
   | 'import'
   | 'youtube'
   | 'settings'
+  | 'components'
   | 'exit'
   | 'open-project'
   | 'rename-project'

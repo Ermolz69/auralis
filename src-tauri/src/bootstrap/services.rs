@@ -8,6 +8,7 @@ use ports::repository::JobRepository;
 use std::sync::Arc;
 
 pub struct RuntimeServices {
+    pub(crate) media_contract_configured: bool,
     pub(crate) media_projects: Arc<dyn ports::media_project::MediaProjectStore>,
     pub(crate) library: Arc<dyn ports::library::LibraryRepository>,
     pub(crate) ui_preferences: Arc<dyn ports::ui_preferences::UiPreferencesRepository>,

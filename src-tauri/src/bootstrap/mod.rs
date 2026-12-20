@@ -1,5 +1,6 @@
 mod app_root_lease;
 pub mod caster;
+pub mod components;
 pub mod media_tools;
 #[cfg(feature = "native-e2e")]
 pub mod native_e2e_subtitle_source;
@@ -28,6 +29,7 @@ pub fn setup(
     record_native_e2e_checkpoint("setup-started");
     let app_handle = app.handle().clone();
     let app_paths = paths::AppPaths::resolve(app)?;
+    let component_configs = components::RuntimeConfigs::capture(&app_paths);
     let storage_lease = Arc::new(app_root_lease::AppRootLease::acquire(app_paths.root())?);
     app.manage(storage_lease.clone());
     app.manage(app_paths.clone());
@@ -96,12 +98,21 @@ pub fn setup(
         app_paths.translation_download_cache(),
         app_paths.translation_package_selection(),
     ));
-    let initial_runtime = match packages.selected_runtime() {
-        Ok(Some(runtime)) => Some(runtime),
-        Ok(None) => translation_runtime::load(&app_paths)?,
+    let (initial_runtime, manual_translation) = match packages.selected_runtime() {
+        Ok(Some(runtime)) => (Some(runtime), false),
+        Ok(None) => match translation_runtime::load(&app_paths) {
+            Ok(runtime) => {
+                let configured = runtime.is_some();
+                (runtime, configured)
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "manual translation runtime needs attention");
+                (None, false)
+            }
+        },
         Err(error) => {
             tracing::warn!(error = %error, "selected translation package needs attention");
-            None
+            (None, false)
         }
     };
     app.manage(selected_translation_runtime::SelectedTranslationRuntime::new(initial_runtime));
@@ -145,6 +156,7 @@ pub fn setup(
         services.artifact_index.clone(),
         project_locks.clone(),
     );
+    let caster_configured = caster_runtime.is_some();
     app.manage(caster_usecases);
     if let Some(runtime) = caster_runtime {
         app.manage(runtime);
@@ -171,6 +183,17 @@ pub fn setup(
         speech_subtitles,
         prepared_bridge.emitter(),
     );
+    app.manage(Arc::new(components::ComponentInventory::new(
+        app_paths.clone(),
+        component_configs,
+        components::ConfiguredRuntimes {
+            manual_translation,
+            caster: caster_configured,
+            tts: speech.runtime_error.is_none(),
+            media_contract: services.media_contract_configured,
+        },
+        components::MediaCandidates::resolve(app.handle()),
+    )));
     tauri::async_runtime::block_on(speech.recover())?;
     app.manage(speech_catalog);
     app.manage(speech);

@@ -8,4 +8,4 @@ mod status;
 
 pub use error::TranslationPackageError;
 pub use service::TranslationPackageService;
-pub use status::TranslationPackageStatus;
+pub use status::{PackageInstallation, TranslationPackageStatus};

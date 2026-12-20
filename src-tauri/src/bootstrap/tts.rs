@@ -10,18 +10,18 @@ use std::{path::PathBuf, sync::Arc};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct InstalledTtsRuntime {
+pub(super) struct InstalledTtsRuntime {
     version: u8,
     python_executable: PathBuf,
-    package_root: PathBuf,
-    voice_store: PathBuf,
-    profile_root: PathBuf,
-    model_cache: PathBuf,
+    pub(super) package_root: PathBuf,
+    pub(super) voice_store: PathBuf,
+    pub(super) profile_root: PathBuf,
+    pub(super) model_cache: PathBuf,
     voxcpm_revision: String,
-    integrity_sha256: String,
+    pub(super) integrity_sha256: String,
 }
 
-pub(crate) fn load(paths: &AppPaths) -> Result<TtsWorkerClient, String> {
+pub(super) fn read_config(paths: &AppPaths) -> Result<InstalledTtsRuntime, String> {
     let bytes = std::fs::read(paths.tts_runtime_config())
         .map_err(|e| format!("tts-runtime.json unavailable: {e}; run task setup:tts:local"))?;
     let config: InstalledTtsRuntime =
@@ -29,34 +29,50 @@ pub(crate) fn load(paths: &AppPaths) -> Result<TtsWorkerClient, String> {
     if config.version != 1 {
         return Err("Unsupported TTS runtime version".into());
     }
-    for (label, path, file) in [
-        ("Python", &config.python_executable, true),
-        ("TTS package", &config.package_root, false),
-        ("Voice store", &config.voice_store, false),
-        ("Profiles", &config.profile_root, false),
-        ("Model cache", &config.model_cache, false),
-    ] {
-        if !path.is_absolute() || (file && !path.is_file()) || (!file && !path.is_dir()) {
-            return Err(format!(
-                "{label} is missing or is not an absolute path: {}",
-                path.display()
-            ));
+    Ok(config)
+}
+
+pub(crate) fn load(paths: &AppPaths) -> Result<TtsWorkerClient, String> {
+    read_config(paths)?.client(paths)
+}
+
+impl InstalledTtsRuntime {
+    pub(super) fn client(&self, paths: &AppPaths) -> Result<TtsWorkerClient, String> {
+        for (label, path, file) in [
+            ("Python", &self.python_executable, true),
+            ("TTS package", &self.package_root, false),
+            ("Voice store", &self.voice_store, false),
+            ("Profiles", &self.profile_root, false),
+            ("Model cache", &self.model_cache, false),
+        ] {
+            if !path.is_absolute() || (file && !path.is_file()) || (!file && !path.is_dir()) {
+                return Err(format!(
+                    "{label} is missing or is not an absolute path: {}",
+                    path.display()
+                ));
+            }
         }
+        TtsWorkerClient::new(TtsRuntimeConfig {
+            python_executable: self.python_executable.clone(),
+            package_root: self.package_root.clone(),
+            voice_store: self.voice_store.clone(),
+            profile_root: self.profile_root.clone(),
+            model_cache: self.model_cache.clone(),
+            managed_root: paths
+                .projects()
+                .canonicalize()
+                .map_err(|e| format!("TTS managed storage is unavailable: {e}"))?,
+            voxcpm_revision: self.voxcpm_revision.clone(),
+            integrity_sha256: self.integrity_sha256.clone(),
+        })
+        .map_err(|e| e.to_string())
     }
-    TtsWorkerClient::new(TtsRuntimeConfig {
-        python_executable: config.python_executable,
-        package_root: config.package_root,
-        voice_store: config.voice_store,
-        profile_root: config.profile_root,
-        model_cache: config.model_cache,
-        managed_root: paths
-            .projects()
-            .canonicalize()
-            .map_err(|e| format!("TTS managed storage is unavailable: {e}"))?,
-        voxcpm_revision: config.voxcpm_revision,
-        integrity_sha256: config.integrity_sha256,
-    })
-    .map_err(|e| e.to_string())
+}
+
+pub(super) fn load_marker(paths: &AppPaths) -> Result<adapters_tts::MarkerRuntimeConfig, String> {
+    let bytes = std::fs::read(paths.marker_runtime_config())
+        .map_err(|error| format!("Маркировщик не настроен: {error}"))?;
+    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
 }
 
 pub fn setup(
@@ -67,12 +83,7 @@ pub fn setup(
     subtitles: Arc<application::usecases::translation::InspectTranslationSourceUseCase>,
     emitter: Arc<dyn Fn(ports::job_scheduler::JobLifecycleEvent) + Send + Sync>,
 ) -> (Arc<SpeechCatalogUseCase>, Arc<SpeechUseCases>) {
-    let marker = std::fs::read(paths.root().join("puza-marker-runtime.json"))
-        .map_err(|error| format!("Маркировщик не настроен: {error}"))
-        .and_then(|bytes| {
-            serde_json::from_slice::<adapters_tts::MarkerRuntimeConfig>(&bytes)
-                .map_err(|error| error.to_string())
-        });
+    let marker = load_marker(paths);
     let marker_error = marker.as_ref().err().cloned();
     let loaded = load(paths).map(Arc::new);
     let runtime_error = loaded.as_ref().err().cloned();

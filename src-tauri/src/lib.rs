@@ -176,6 +176,7 @@ pub fn run() -> Result<(), AppRunError> {
             commands::translation::pause::pause_translation_run_cmd,
             commands::translation::publish::publish_translation_result_cmd,
             commands::job::health_check,
+            commands::components::get_component_inventory_cmd,
             commands::job::list_jobs_cmd,
             commands::job::list_job_history_page_cmd,
             commands::job::list_jobs_snapshot_cmd,

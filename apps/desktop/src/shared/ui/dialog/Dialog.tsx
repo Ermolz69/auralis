@@ -4,12 +4,19 @@ import { DialogContext } from './DialogContext';
 
 export interface DialogProps {
   open?: boolean;
+  size?: 'default' | 'wide';
   onOpenChange?: (open: boolean) => void;
   trigger?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export const Dialog = ({ open, onOpenChange, trigger, children }: DialogProps) => {
+export const Dialog = ({
+  open,
+  size = 'default',
+  onOpenChange,
+  trigger,
+  children,
+}: DialogProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -88,7 +95,7 @@ export const Dialog = ({ open, onOpenChange, trigger, children }: DialogProps) =
         aria-labelledby={titleId}
         aria-describedby={hasDescription ? descriptionId : undefined}
         aria-modal="true"
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-lg border border-border-strong bg-surface-raised p-0 text-text shadow-lg backdrop:bg-overlay backdrop:backdrop-blur-sm open:animate-dialog-in focus:outline-none"
+        className={`m-auto w-[calc(100%-2rem)] ${size === 'wide' ? 'max-w-3xl' : 'max-w-lg'} rounded-lg border border-border-strong bg-surface-raised p-0 text-text shadow-lg backdrop:bg-overlay backdrop:backdrop-blur-sm open:animate-dialog-in focus:outline-none`}
       >
         <div className="relative h-full w-full p-5">{children}</div>
       </dialog>

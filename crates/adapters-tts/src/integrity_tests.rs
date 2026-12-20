@@ -1,4 +1,4 @@
-use crate::{TtsRuntimeConfig, TtsWorkerClient};
+use crate::{InstalledFiles, TtsInstallation, TtsRuntimeConfig, TtsWorkerClient};
 use sha2::{Digest, Sha256};
 
 fn digest(bytes: &[u8]) -> String {
@@ -53,5 +53,24 @@ async fn rejects_changed_model_and_package_before_any_worker_can_start()
         b"changed inventory",
     )?;
     assert!(client.verify_integrity(None).await.is_err());
+    Ok(())
+}
+
+#[test]
+fn inspection_distinguishes_missing_and_incomplete_models_without_workers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path();
+    let client = client(path)?;
+    let config = client.runtime();
+    let inspect = || TtsInstallation::inspect(path, path, path, &config.integrity_sha256);
+    assert_eq!(inspect()?.voxcpm2, InstalledFiles::Damaged);
+    assert_eq!(inspect()?.espeech, InstalledFiles::Missing);
+    std::fs::write(path.join("native-plan-voxcpm2.json"), b"profile fixture")?;
+    assert_eq!(inspect()?.voxcpm2, InstalledFiles::Present);
+    std::fs::remove_file(path.join("model"))?;
+    assert_eq!(inspect()?.voxcpm2, InstalledFiles::Missing);
+    std::fs::remove_file(path.join("metadata"))?;
+    assert_eq!(inspect()?.runtime, InstalledFiles::Damaged);
     Ok(())
 }

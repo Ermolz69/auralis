@@ -38,13 +38,8 @@ pub fn verified_manifest(python_executable: &Path, expected: &str) -> bool {
     format!("{:x}", Sha256::digest(manifest)) == expected
 }
 
-pub fn setup(
-    paths: &AppPaths,
-    projects: Arc<dyn ProjectRepository>,
-    artifacts: Arc<dyn ArtifactIndex>,
-    locks: Arc<ProjectLifecycleLocks>,
-) -> (Arc<CasterUseCases>, Option<CasterRuntimeConfig>) {
-    let runtime = std::fs::read(paths.caster_runtime_config())
+pub(super) fn load(paths: &AppPaths) -> Option<CasterRuntimeConfig> {
+    std::fs::read(paths.caster_runtime_config())
         .ok()
         .and_then(|bytes| serde_json::from_slice::<InstalledCasterRuntime>(&bytes).ok())
         .and_then(|config| {
@@ -62,7 +57,16 @@ pub fn setup(
                 python_executable: config.python_executable,
                 voice_store: config.voice_store,
             })
-        });
+        })
+}
+
+pub fn setup(
+    paths: &AppPaths,
+    projects: Arc<dyn ProjectRepository>,
+    artifacts: Arc<dyn ArtifactIndex>,
+    locks: Arc<ProjectLifecycleLocks>,
+) -> (Arc<CasterUseCases>, Option<CasterRuntimeConfig>) {
+    let runtime = load(paths);
     (
         Arc::new(CasterUseCases::new(
             projects,

@@ -88,6 +88,15 @@ tasks:
     desc: Verify model-free preparation shares model exclusion without claiming GPU memory
     cmds:
       - powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/tts/test_admission.ps1 -ModelFree
+  tts:test:voice-package:
+    desc: Check standalone voice installation and qualification inputs without loading a model
+    requires:
+      vars: [PYTHON]
+    env:
+      PYTHONPATH: '../CONTRACT/VOXSCRIPT_CONTRACT/src'
+      PYTHONDONTWRITEBYTECODE: '1'
+    cmds:
+      - '"{{.PYTHON}}" -m pytest -q -p no:cacheprovider --basetemp=../tmp/auralis-voice-tests tools/tts/test_voice_package.py'
   desktop:e2e:native:speech:
     desc: Sequential real Windows speech acceptance with qualified installed voices and local GPU models
     env:

@@ -1,4 +1,5 @@
 import type { Artifact } from './artifact';
+import { validateComponentSnapshot } from './components';
 import { libraryCommandResultValidators } from './libraryValidation';
 import {
   validateCastResult,
@@ -143,6 +144,7 @@ const commandResultValidators = {
   get_project_avatar_cmd: validateProjectAvatar,
   set_project_avatar_cmd: validateProjectAvatar,
   health_check: isString,
+  get_component_inventory_cmd: validateComponentSnapshot,
   native_e2e_checkpoint_cmd: isNull,
   native_e2e_pipeline_pause_reached_cmd: isBoolean,
   native_e2e_historical_edit_held_cmd: isBoolean,

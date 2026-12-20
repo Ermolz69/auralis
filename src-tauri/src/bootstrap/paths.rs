@@ -85,6 +85,14 @@ impl AppPaths {
         self.root.join(TTS_RUNTIME_CONFIG_FILE_NAME)
     }
 
+    pub fn marker_runtime_config(&self) -> PathBuf {
+        self.root.join("puza-marker-runtime.json")
+    }
+
+    pub fn media_contract_config(&self) -> PathBuf {
+        self.root.join("project-runtime.json")
+    }
+
     pub fn caster_audio_cache(&self) -> PathBuf {
         self.root.join(CACHE_DIRECTORY_NAME).join("caster-audio")
     }

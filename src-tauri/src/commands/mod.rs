@@ -2,6 +2,7 @@ pub mod artifact;
 pub mod artifact_recovery;
 pub mod caster;
 mod caster_audio;
+pub mod components;
 pub mod job;
 pub mod library;
 pub mod media;

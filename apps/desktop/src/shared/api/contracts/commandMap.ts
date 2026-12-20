@@ -1,4 +1,5 @@
 import type { Project, CreateProjectResponse } from './project';
+import type { ComponentSnapshot } from './components';
 import type { LibraryCommandMap } from './library';
 import type { VoiceCommandMap } from './voiceCommandMap';
 import type { SpeechCommandMap } from './speech';
@@ -53,6 +54,7 @@ export interface CommandMap extends VoiceCommandMap, SpeechCommandMap, LibraryCo
     result: ProjectAvatar;
   };
   health_check: { args: undefined; result: string };
+  get_component_inventory_cmd: { args: undefined; result: ComponentSnapshot };
   native_e2e_checkpoint_cmd: { args: { checkpoint: string }; result: null };
   native_e2e_pipeline_pause_reached_cmd: { args: undefined; result: boolean };
   native_e2e_historical_edit_held_cmd: { args: undefined; result: boolean };

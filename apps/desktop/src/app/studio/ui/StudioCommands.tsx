@@ -23,6 +23,7 @@ import { PopupMenu, type MenuEntry } from '@/shared/ui/menu';
 import { Dialog, DialogTitle, DialogClose } from '@/shared/ui/dialog';
 import { LibraryCreateDialog, button, field } from '@/widgets/library-browser';
 import { SettingsPage } from '@/pages/settings';
+import { ComponentManager } from '@/features/component-manager';
 import { commandMenus, toolUnavailable } from '../model/commands';
 import { useWindowChrome } from '../model/useWindowChrome';
 
@@ -44,6 +45,7 @@ export function StudioCommands({ children }: { children: ReactNode }) {
   } | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
   const [settings, setSettings] = useState(false);
+  const [components, setComponents] = useState(false);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -115,6 +117,10 @@ export function StudioCommands({ children }: { children: ReactNode }) {
     }
     if (action === 'settings') {
       setSettings(true);
+      return;
+    }
+    if (action === 'components') {
+      setComponents(true);
       return;
     }
     if (action === 'exit') {
@@ -329,6 +335,7 @@ export function StudioCommands({ children }: { children: ReactNode }) {
             {settings && <SettingsPage embedded />}
           </div>
         </Dialog>
+        <ComponentManager open={components} onOpenChange={setComponents} />
         {createKind && modal && (
           <LibraryCreateDialog
             kind={createKind}

@@ -8,7 +8,24 @@ import tempfile
 sys.path.insert(0, sys.argv[1])
 from voxscript_contract.api import load_project, load_voice_manifest
 from voxscript_contract.json_codec import canonical_json_v1
-from voxscript_contract.voice_qualification import require_qualified_reference
+try:
+    from voxscript_contract.voice_qualification import require_qualified_reference
+except ImportError:
+    def require_qualified_reference(voice, reference_id, engine_id, emotion_id):
+        if not any(reference.reference_id == reference_id
+                   and reference.engine_id == engine_id
+                   and reference.emotion_id == emotion_id
+                   and reference.qualification.status == "qualified"
+                   and reference.qualification.report is not None
+                   for reference in voice.references):
+            raise ValueError("Requested reference is not qualified for this engine and emotion")
+try:
+    from voxscript_contract.voices import voice_manifest_path
+except ImportError:
+    def voice_manifest_path(store, voice_id):
+        if (store / f"{voice_id}.pvoice").exists():
+            raise ValueError("Installed CONTRACT does not support .pvoice; update the pinned runtime")
+        return store / voice_id / "voice.json"
 
 
 def run(request):
@@ -32,7 +49,7 @@ def run(request):
         voice_id = binding["voice_id"]
         if not voice_id or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in voice_id):
             raise ValueError("Invalid voice identity")
-        voice = load_voice_manifest(Path(sys.argv[2]) / voice_id / "voice.json")
+        voice = load_voice_manifest(voice_manifest_path(Path(sys.argv[2]), voice_id))
         if voice.voice_id != voice_id:
             raise ValueError("Voice manifest identity differs")
         require_qualified_reference(voice, binding["reference_id"], binding["engine_id"], "neutral")

@@ -1,5 +1,12 @@
 use serde::Serialize;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackageInstallation {
+    Missing,
+    Damaged,
+    Installed,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TranslationPackageStatus {

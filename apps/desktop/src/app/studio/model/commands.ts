@@ -32,6 +32,7 @@ export function commandMenus(
     item('new-project', 'Новый проект…'),
     item('new-text', 'Новый текст…'),
     imports,
+    item('components', 'Компоненты…'),
     item('settings', 'Настройки…'),
     item('exit', 'Выход'),
   ];

@@ -22,23 +22,18 @@ pub struct MarkerClient {
     pub config: MarkerRuntimeConfig,
 }
 
-#[async_trait]
-impl MarkerPort for MarkerClient {
-    async fn prepare(
-        &self,
-        original: SpeechSourceSnapshot,
-    ) -> Result<MarkerPreparation, PortError> {
-        if self.config.version != 1
-            || !self.config.node_executable.is_absolute()
-            || !self.config.node_executable.is_file()
-            || !self.config.package_root.is_absolute()
+impl MarkerRuntimeConfig {
+    pub fn verify_installation(&self) -> Result<(), PortError> {
+        if self.version != 1
+            || !self.node_executable.is_absolute()
+            || !self.node_executable.is_file()
+            || !self.package_root.is_absolute()
         {
             return Err(invalid("Настройка маркировщика недействительна"));
         }
-        let release_bytes = tokio::fs::read(self.config.package_root.join("release.json"))
-            .await
+        let release_bytes = std::fs::read(self.package_root.join("release.json"))
             .map_err(|e| invalid(e.to_string()))?;
-        if format!("{:x}", Sha256::digest(&release_bytes)) != self.config.release_sha256 {
+        if format!("{:x}", Sha256::digest(&release_bytes)) != self.release_sha256 {
             return Err(invalid(
                 "Версия маркировщика изменилась; повторите настройку",
             ));
@@ -58,13 +53,26 @@ impl MarkerPort for MarkerClient {
             {
                 return Err(invalid("Небезопасный путь в реестре маркировщика"));
             }
-            let bytes = tokio::fs::read(self.config.package_root.join(name))
-                .await
-                .map_err(|e| invalid(e.to_string()))?;
+            let bytes =
+                std::fs::read(self.package_root.join(name)).map_err(|e| invalid(e.to_string()))?;
             if expected.as_str() != Some(format!("{:x}", Sha256::digest(bytes)).as_str()) {
                 return Err(invalid(format!("Файл маркировщика изменён: {name}")));
             }
         }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl MarkerPort for MarkerClient {
+    async fn prepare(
+        &self,
+        original: SpeechSourceSnapshot,
+    ) -> Result<MarkerPreparation, PortError> {
+        let config = self.config.clone();
+        tokio::task::spawn_blocking(move || config.verify_installation())
+            .await
+            .map_err(|e| invalid(e.to_string()))??;
         let lease = tokio::task::spawn_blocking(
             common::model_admission::ModelAdmissionLease::acquire_model_free,
         )

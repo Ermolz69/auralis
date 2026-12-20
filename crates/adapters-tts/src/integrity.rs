@@ -8,21 +8,21 @@ use std::{
 };
 
 #[derive(Deserialize)]
-struct Inventory {
+pub(super) struct Inventory {
     version: u8,
-    package_files: Vec<FileHash>,
-    model_files: Vec<ModelHash>,
-    dependencies: Vec<FileHash>,
+    pub(super) package_files: Vec<FileHash>,
+    pub(super) model_files: Vec<ModelHash>,
+    pub(super) dependencies: Vec<FileHash>,
 }
 #[derive(Deserialize)]
-struct FileHash {
-    path: String,
+pub(super) struct FileHash {
+    pub(super) path: String,
     sha256: String,
 }
 #[derive(Deserialize)]
-struct ModelHash {
-    engine: String,
-    path: String,
+pub(super) struct ModelHash {
+    pub(super) engine: String,
+    pub(super) path: String,
     sha256: String,
 }
 
@@ -41,17 +41,7 @@ impl TtsWorkerClient {
     pub(crate) async fn verify_integrity(&self, engine: Option<String>) -> Result<(), PortError> {
         let config = self.runtime().clone();
         tokio::task::spawn_blocking(move || {
-            let receipt = config.package_root.join("integrity.json");
-            verify_file(&receipt, &config.integrity_sha256)?;
-            let inventory: Inventory =
-                serde_json::from_slice(&std::fs::read(receipt).map_err(io_error)?)
-                    .map_err(|e| invalid(&format!("TTS runtime inventory is invalid: {e}")))?;
-            if inventory.version != 1
-                || inventory.package_files.is_empty()
-                || inventory.dependencies.is_empty()
-            {
-                return Err(invalid("TTS runtime inventory is incomplete"));
-            }
+            let inventory = read_inventory(&config.package_root, &config.integrity_sha256)?;
             for file in inventory.package_files {
                 verify_file(&relative(&config.package_root, &file.path)?, &file.sha256)?;
             }
@@ -78,7 +68,23 @@ impl TtsWorkerClient {
     }
 }
 
-fn relative(root: &Path, value: &str) -> Result<std::path::PathBuf, PortError> {
+pub(super) fn read_inventory(root: &Path, expected: &str) -> Result<Inventory, PortError> {
+    let bytes = std::fs::read(root.join("integrity.json")).map_err(io_error)?;
+    if format!("{:x}", Sha256::digest(&bytes)) != expected {
+        return Err(invalid("TTS runtime inventory hash changed"));
+    }
+    let inventory: Inventory = serde_json::from_slice(&bytes)
+        .map_err(|e| invalid(&format!("TTS runtime inventory is invalid: {e}")))?;
+    if inventory.version != 1
+        || inventory.package_files.is_empty()
+        || inventory.dependencies.is_empty()
+    {
+        return Err(invalid("TTS runtime inventory is incomplete"));
+    }
+    Ok(inventory)
+}
+
+pub(super) fn relative(root: &Path, value: &str) -> Result<std::path::PathBuf, PortError> {
     let path = Path::new(value);
     if path.is_absolute()
         || path
